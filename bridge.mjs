@@ -1,0 +1,996 @@
+/**
+ * Agent Office Bridge (Zero-dependency Node.js 18+/24)
+ * - 支持动态办公桌数量 (deskCount) 与多 Agent 角色配置 (agents)
+ * - 支持每个 Harness 默认主角色 + 手动新增额外 Agent（按目录 / 子代理 / 并发分流）
+ * - 提供 SSE (/events)、HTTP (/status, /event, /api/layout) 与 WebSocket 实时同步
+ */
+
+import http from "node:http";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const HOME = os.homedir();
+const configPath = path.join(__dirname, "bridge-config.json");
+
+let config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+const PORT = config.port || 4789;
+const POLL_MS = config.pollIntervalMs || 500;
+const ACTIVE_TIMEOUT_MS = (config.activeTimeoutSec || 35) * 1000;
+const BREAK_TIMEOUT_MS = (config.breakTimeoutSec || 75) * 1000;
+
+const BREAK_STATES = ["coffee", "gaming", "sleeping", "restroom", "chatting"];
+let bridgeInitialized = false;
+let deskCount = Math.max(1, Number(config.deskCount) || 6);
+
+// 运行时 Agent 状态映射（key = agent.id）
+const agentStates = {};
+
+function rebuildRosterFromConfig() {
+  const list = Array.isArray(config.agents) ? config.agents : [];
+  const nextIds = new Set();
+
+  for (const item of list) {
+    const id = String(item.id || `agent-${Date.now()}`);
+    nextIds.add(id);
+    const prev = agentStates[id];
+    agentStates[id] = {
+      id,
+      name: item.name || id,
+      harness: item.harness || "codex",
+      isDefault: Boolean(item.isDefault),
+      deskId: Number(item.deskId) || 0,
+      scarf: item.scarf || "#3b82f6",
+      screenTheme: item.screenTheme || "blue",
+      matchMode: item.matchMode || (item.isDefault ? "default" : "overflow"),
+      matchKeyword: String(item.matchKeyword || ""),
+      state: prev ? prev.state : "sleeping",
+      bubble: prev ? prev.bubble : "",
+      lastActiveMs: prev ? prev.lastActiveMs : 0,
+      nextBreakSwitchMs: prev ? prev.nextBreakSwitchMs : 0,
+      tokensToday: prev ? prev.tokensToday : 0,
+      source: prev ? prev.source : "idle",
+    };
+  }
+
+  for (const existingId of Object.keys(agentStates)) {
+    if (!nextIds.has(existingId)) {
+      delete agentStates[existingId];
+    }
+  }
+}
+
+rebuildRosterFromConfig();
+
+function saveConfigToDisk() {
+  const out = {
+    port: PORT,
+    pollIntervalMs: POLL_MS,
+    activeTimeoutSec: Math.round(ACTIVE_TIMEOUT_MS / 1000),
+    breakTimeoutSec: Math.round(BREAK_TIMEOUT_MS / 1000),
+    deskCount,
+    agents: Object.values(agentStates).map((a) => ({
+      id: a.id,
+      name: a.name,
+      harness: a.harness,
+      isDefault: a.isDefault,
+      deskId: a.deskId,
+      scarf: a.scarf,
+      screenTheme: a.screenTheme,
+      matchMode: a.matchMode,
+      matchKeyword: a.matchKeyword,
+    })),
+  };
+  config = out;
+  fs.writeFileSync(configPath, JSON.stringify(out, null, 2), "utf8");
+}
+
+// 根据 harness + 会话元数据，路由到最匹配的 Agent 角色
+const sessionRouteCache = new Map(); // sessionKey -> agentId
+
+function resolveAgentForSession(harness, sessionKey, meta = {}) {
+  const candidates = Object.values(agentStates).filter((a) => a.harness === harness);
+  if (candidates.length === 0) return null;
+
+  const cwd = String(meta.cwd || "").toLowerCase();
+  const title = String(meta.title || "").toLowerCase();
+  const model = String(meta.model || "").toLowerCase();
+  const subagentName = String(meta.subagentName || "").toLowerCase();
+  const isSubagent = Boolean(meta.isSubagent || subagentName);
+
+  // 1. 优先匹配显式规则（精确子 Agent 名 / 目录关键词 / 任意子 Agent / 关键词）
+  for (const a of candidates) {
+    if (a.matchMode === "subagent" && isSubagent) {
+      const kw = a.matchKeyword.toLowerCase();
+      if (!kw || subagentName.includes(kw)) {
+        sessionRouteCache.set(sessionKey, a.id);
+        return a.id;
+      }
+    }
+    if (a.matchMode === "cwd" && a.matchKeyword && cwd.includes(a.matchKeyword.toLowerCase())) {
+      sessionRouteCache.set(sessionKey, a.id);
+      return a.id;
+    }
+    if (a.matchMode === "keyword" && a.matchKeyword) {
+      const kw = a.matchKeyword.toLowerCase();
+      if (cwd.includes(kw) || title.includes(kw) || model.includes(kw) || subagentName.includes(kw)) {
+        sessionRouteCache.set(sessionKey, a.id);
+        return a.id;
+      }
+    }
+  }
+
+  // 2. 已缓存的并发分流绑定
+  const cachedId = sessionRouteCache.get(sessionKey);
+  if (cachedId && agentStates[cachedId] && agentStates[cachedId].harness === harness) {
+    return cachedId;
+  }
+
+  // 3. 并发溢出分流：如果默认角色正在忙，自动分给空闲的 overflow 角色
+  const defaultAgent = candidates.find((a) => a.isDefault || a.matchMode === "default") || candidates[0];
+  const defaultBusy = defaultAgent.state === "working" || defaultAgent.state === "thinking";
+  if (defaultBusy) {
+    const freeOverflow = candidates.find(
+      (a) => a.id !== defaultAgent.id && a.matchMode === "overflow" && a.state !== "working" && a.state !== "thinking"
+    );
+    if (freeOverflow) {
+      sessionRouteCache.set(sessionKey, freeOverflow.id);
+      return freeOverflow.id;
+    }
+  }
+
+  sessionRouteCache.set(sessionKey, defaultAgent.id);
+  return defaultAgent.id;
+}
+
+const fileOffsets = new Map();
+const tokenCountedFiles = new Set();
+
+function isToday(ms) {
+  const d = new Date(ms);
+  const now = new Date();
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+}
+
+function safeStat(p) {
+  try {
+    return fs.statSync(p);
+  } catch {
+    return null;
+  }
+}
+
+function readNewLines(filePath, initialTailBytes = 16384) {
+  const st = safeStat(filePath);
+  if (!st || !st.isFile()) return { lines: [], mtimeMs: 0 };
+
+  let offset = fileOffsets.get(filePath);
+  if (offset === undefined) {
+    offset = Math.max(0, st.size - initialTailBytes);
+  }
+  if (st.size < offset) offset = 0;
+  if (st.size === offset) return { lines: [], mtimeMs: st.mtimeMs };
+
+  const length = st.size - offset;
+  const buf = Buffer.alloc(length);
+  let fd;
+  try {
+    fd = fs.openSync(filePath, "r");
+    fs.readSync(fd, buf, 0, length, offset);
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+  fileOffsets.set(filePath, st.size);
+
+  const text = buf.toString("utf8");
+  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  return { lines, mtimeMs: st.mtimeMs };
+}
+
+function setAgentActivity(id, state, bubble, timestampMs = Date.now(), addTokens = 0) {
+  const agent = agentStates[id];
+  if (!agent) return;
+  if (addTokens > 0) agent.tokensToday += addTokens;
+  if (timestampMs >= agent.lastActiveMs) {
+    agent.lastActiveMs = timestampMs;
+    agent.state = state;
+    if (bubble) agent.bubble = bubble.slice(0, 26);
+    agent.source = "live";
+  }
+}
+
+function friendlyToolName(raw) {
+  const s = String(raw || "").toLowerCase();
+  if (s.includes("run_command") || s.includes("exec") || s.includes("shell") || s.includes("bash")) return "执行终端命令...";
+  if (s.includes("edit") || s.includes("write") || s.includes("patch") || s.includes("replace")) return "正在写代码...";
+  if (s.includes("read") || s.includes("view") || s.includes("grep") || s.includes("find") || s.includes("search")) return "检索代码上下文...";
+  if (s.includes("browser") || s.includes("web")) return "浏览网页资料...";
+  if (s.includes("subagent")) return "调度子 Agent 中...";
+  return s ? `调用 ${s.slice(0, 14)}...` : "正在工作中...";
+}
+
+// ==================== 1. Antigravity 监听器 ====================
+function pollAntigravity() {
+  const brainDir = path.join(HOME, ".gemini", "antigravity", "brain");
+  if (!fs.existsSync(brainDir)) return;
+
+  let entries;
+  try {
+    entries = fs.readdirSync(brainDir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+
+  const dirs = entries
+    .filter((e) => e.isDirectory() && e.name !== "tempmediaStorage")
+    .map((e) => {
+      const full = path.join(brainDir, e.name);
+      const st = safeStat(full);
+      return st ? { name: e.name, full, mtimeMs: st.mtimeMs } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    .slice(0, 4);
+
+  for (const dir of dirs) {
+    const logPath = path.join(dir.full, ".system_generated", "logs", "transcript.jsonl");
+    const st = safeStat(logPath);
+    if (!st) continue;
+
+    const firstSeen = !fileOffsets.has(logPath);
+    const { lines, mtimeMs } = readNewLines(logPath, firstSeen ? 32768 : 65536);
+
+    for (const line of lines) {
+      let obj;
+      try {
+        obj = JSON.parse(line);
+      } catch {
+        continue;
+      }
+
+      const ts = obj.created_at ? Date.parse(obj.created_at) : mtimeMs;
+      const tokens = (Number(obj.input_tokens) || 0) + (Number(obj.output_tokens) || 0);
+      const addTok = isToday(ts) ? tokens : 0;
+      const targetId = resolveAgentForSession("antigravity", `ag:${dir.name}`, { title: dir.name });
+      if (!targetId) continue;
+
+      if (Date.now() - ts > 180000) {
+        if (addTok > 0 && !tokenCountedFiles.has(logPath)) {
+          agentStates[targetId].tokensToday += addTok;
+        }
+        continue;
+      }
+
+      if (obj.type === "USER_INPUT") {
+        setAgentActivity(targetId, "thinking", "收到新指令，思考中...", ts, 0);
+      } else if (obj.type === "PLANNER_RESPONSE") {
+        if (Array.isArray(obj.tool_calls) && obj.tool_calls.length > 0) {
+          const tc = obj.tool_calls[0];
+          const toolName = tc?.name || tc?.function?.name || "tool";
+          // 如果主 Antigravity 调用了 invoke_subagent，同时激活对应的子 Agent 角色！
+          if (String(toolName).includes("invoke_subagent")) {
+            const subType = tc?.args?.TypeName || tc?.arguments?.TypeName || "";
+            const subId = resolveAgentForSession("antigravity", `ag:sub:${subType || dir.name}`, {
+              isSubagent: true,
+              subagentName: subType,
+            });
+            if (subId && subId !== targetId) {
+              setAgentActivity(subId, "working", `执行 ${subType || "子任务"}...`, ts, 0);
+            }
+          }
+          setAgentActivity(targetId, "working", friendlyToolName(toolName), ts, addTok);
+        } else if (obj.thinking && !obj.content) {
+          setAgentActivity(targetId, "thinking", "深度思考中...", ts, addTok);
+        } else {
+          setAgentActivity(targetId, "working", "正在组织回复...", ts, addTok);
+        }
+      } else if (obj.type === "GENERIC") {
+        setAgentActivity(targetId, "working", "处理工具返回...", ts, 0);
+      }
+    }
+    tokenCountedFiles.add(logPath);
+  }
+}
+
+// ==================== 2. Codex 监听器（支持多 Agent / Subagent / cwd 路由） ====================
+const codexMetaCache = new Map();
+
+function getCodexSessionMeta(filePath) {
+  if (codexMetaCache.has(filePath)) return codexMetaCache.get(filePath);
+  try {
+    const fd = fs.openSync(filePath, "r");
+    const buf = Buffer.alloc(65536);
+    const bytes = fs.readSync(fd, buf, 0, 65536, 0);
+    fs.closeSync(fd);
+    const firstLine = buf.toString("utf8", 0, bytes).split(/\r?\n/)[0];
+    const obj = JSON.parse(firstLine);
+    const subObj = typeof obj.payload?.source === "object" ? obj.payload?.source?.subagent : null;
+    const subagentName =
+      obj.payload?.agent_role ||
+      obj.payload?.agent_nickname ||
+      (subObj ? (typeof subObj === "string" ? subObj : subObj.other || Object.values(subObj)[0] || "subagent") : "");
+    const meta = {
+      cwd: obj.payload?.cwd || "",
+      isSubagent: Boolean(subObj || obj.payload?.agent_role),
+      subagentName: String(subagentName || ""),
+      originator: obj.payload?.originator || "",
+    };
+    codexMetaCache.set(filePath, meta);
+    return meta;
+  } catch {
+    return { cwd: "", isSubagent: false, originator: "" };
+  }
+}
+
+function pollCodex() {
+  const now = new Date();
+  const todayDir = path.join(
+    HOME,
+    ".codex",
+    "sessions",
+    String(now.getFullYear()),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0")
+  );
+  if (!fs.existsSync(todayDir)) return;
+
+  let files;
+  try {
+    files = fs
+      .readdirSync(todayDir)
+      .filter((f) => f.endsWith(".jsonl"))
+      .map((f) => {
+        const full = path.join(todayDir, f);
+        const st = safeStat(full);
+        return st ? { full, mtimeMs: st.mtimeMs } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+      .slice(0, 6);
+  } catch {
+    return;
+  }
+
+  for (const f of files) {
+    const meta = getCodexSessionMeta(f.full);
+    const targetId = resolveAgentForSession("codex", `codex:${f.full}`, meta);
+    if (!targetId) continue;
+
+    const firstSeen = !fileOffsets.has(f.full);
+    const { lines, mtimeMs } = readNewLines(f.full, firstSeen ? 32768 : 65536);
+
+    for (const line of lines) {
+      let obj;
+      try {
+        obj = JSON.parse(line);
+      } catch {
+        continue;
+      }
+
+      const ts = obj.timestamp ? Date.parse(obj.timestamp) : mtimeMs;
+      let addTok = 0;
+
+      if (obj.type === "token_usage_record" || obj.payload?.type === "token_count") {
+        const info = obj.payload?.info?.last_token_usage || obj.info?.last_token_usage || obj.usage;
+        if (info) {
+          addTok = (Number(info.input_tokens) || 0) + (Number(info.output_tokens) || 0);
+        }
+      }
+
+      if (Date.now() - ts > 180000) {
+        if (addTok > 0) agentStates[targetId].tokensToday += addTok;
+        continue;
+      }
+
+      const pType = obj.payload?.type || obj.type;
+      if (pType === "task_complete" || pType === "turn_aborted") {
+        if (agentStates[targetId].state === "working" || agentStates[targetId].state === "thinking") {
+          agentStates[targetId].state = "sleeping";
+          agentStates[targetId].bubble = "任务结束，歇会儿~";
+        }
+      } else if (pType === "reasoning") {
+        setAgentActivity(targetId, "thinking", "Codex 推理思考中...", ts, addTok);
+      } else if (pType === "function_call" || pType === "custom_tool_call" || pType === "exec_command") {
+        const name = obj.payload?.name || pType;
+        setAgentActivity(targetId, "working", friendlyToolName(name), ts, addTok);
+      } else if (pType === "agent_message" || pType === "item_completed") {
+        setAgentActivity(targetId, "working", "Codex 输出结果中...", ts, addTok);
+      } else if (addTok > 0) {
+        agentStates[targetId].tokensToday += addTok;
+      }
+    }
+  }
+}
+
+// ==================== 3. Claude Code 监听器 ====================
+function pollClaude() {
+  const projectsDir = path.join(HOME, ".claude", "projects");
+  if (!fs.existsSync(projectsDir)) return;
+
+  let projDirs;
+  try {
+    projDirs = fs
+      .readdirSync(projectsDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => {
+        const full = path.join(projectsDir, e.name);
+        const st = safeStat(full);
+        return st ? { name: e.name, full, mtimeMs: st.mtimeMs } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+      .slice(0, 3);
+  } catch {
+    return;
+  }
+
+  for (const dir of projDirs) {
+    let files;
+    try {
+      files = fs
+        .readdirSync(dir.full)
+        .filter((f) => f.endsWith(".jsonl"))
+        .map((f) => {
+          const full = path.join(dir.full, f);
+          const st = safeStat(full);
+          return st ? { full, mtimeMs: st.mtimeMs } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.mtimeMs - a.mtimeMs)
+        .slice(0, 2);
+    } catch {
+      continue;
+    }
+
+    for (const f of files) {
+      if (Date.now() - f.mtimeMs > 180000) continue;
+      const { lines, mtimeMs } = readNewLines(f.full, 16384);
+      for (const line of lines) {
+        let obj;
+        try {
+          obj = JSON.parse(line);
+        } catch {
+          continue;
+        }
+        const ts = obj.timestamp ? Date.parse(obj.timestamp) : mtimeMs;
+        const model = String(obj.message?.model || "").toLowerCase();
+        const harness = model.includes("deepseek") ? "deepseek" : "claude";
+        const targetId = resolveAgentForSession(harness, `claude:${f.full}`, { cwd: dir.name, model });
+        if (!targetId) continue;
+
+        const usage = obj.message?.usage;
+        const addTok = usage ? (Number(usage.input_tokens) || 0) + (Number(usage.output_tokens) || 0) : 0;
+
+        if (obj.type === "assistant") {
+          const content = obj.message?.content;
+          const hasTool = Array.isArray(content) && content.some((c) => c.type === "tool_use");
+          const toolName = hasTool ? content.find((c) => c.type === "tool_use")?.name : "";
+          setAgentActivity(targetId, hasTool ? "working" : "thinking", hasTool ? friendlyToolName(toolName) : "思考回复中...", ts, addTok);
+        } else if (obj.type === "user") {
+          setAgentActivity(targetId, "thinking", "收到新任务...", ts, 0);
+        }
+      }
+    }
+  }
+}
+
+// ==================== 4. DeepSeek Harness (~/.dsh) 监听器 ====================
+const dshTokenByFile = new Map();
+const dshSessionMtime = new Map();
+const dshOpenFiles = new Set();
+const dshLastTurnByFile = new Map();
+const dshQuickPulseByAgent = new Map();
+
+function pollDeepSeekHarness() {
+  const cacheDir = path.join(HOME, ".dsh", "storages", "session_projcache", "sessions");
+  if (!fs.existsSync(cacheDir)) return;
+
+  let files;
+  try {
+    files = fs
+      .readdirSync(cacheDir)
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => {
+        const full = path.join(cacheDir, f);
+        const st = safeStat(full);
+        return st ? { full, mtimeMs: st.mtimeMs } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+      .slice(0, 8);
+  } catch {
+    return;
+  }
+
+  const openByAgent = new Set();
+  const closedByAgent = new Set();
+  const tokensByAgent = new Map();
+
+  for (const f of files) {
+    const prevMtime = dshSessionMtime.get(f.full);
+    const changed = prevMtime !== f.mtimeMs;
+    if (!changed && dshTokenByFile.has(f.full) && !dshOpenFiles.has(f.full)) {
+      const cached = dshTokenByFile.get(f.full);
+      if (isToday(f.mtimeMs) && cached.agentId) {
+        tokensByAgent.set(cached.agentId, (tokensByAgent.get(cached.agentId) || 0) + cached.tokens);
+      }
+      continue;
+    }
+    dshSessionMtime.set(f.full, f.mtimeMs);
+
+    let obj;
+    try {
+      obj = JSON.parse(fs.readFileSync(f.full, "utf8"));
+    } catch {
+      continue;
+    }
+
+    const rows = obj?.record?.rows;
+    if (!rows) continue;
+
+    const cwd = obj?.record?.identity?.cwd || rows.workingDirectory?.val || "";
+    const title = String(rows.title?.val || "").trim();
+    const model = rows.modelSelection?.val?.lastUsed?.model || "DeepSeek";
+    const targetId = resolveAgentForSession("deepseek", `dsh:${f.full}`, { cwd, title, model });
+    if (!targetId) continue;
+
+    const totals = rows.tokenUsage?.val?.totals;
+    const fileTokens = totals
+      ? (Number(totals.uncachedInputTokens) || 0) + (Number(totals.outputTokens) || 0)
+      : 0;
+    dshTokenByFile.set(f.full, { agentId: targetId, tokens: fileTokens });
+    if (isToday(f.mtimeMs)) {
+      tokensByAgent.set(targetId, (tokensByAgent.get(targetId) || 0) + fileTokens);
+    }
+
+    const turnOpen = Boolean(rows.approvalState?.val?.turnOpen) || rows.turnBoundary?.val?.openTurnStartSeq != null;
+    const stepKind = rows.turnBoundary?.val?.lastStepBoundary?.kind;
+    const lastTurn = Number(rows.turnBoundary?.val?.lastTurn) || 0;
+    const prevTurn = dshLastTurnByFile.get(f.full);
+    const wasOpen = dshOpenFiles.has(f.full);
+    dshLastTurnByFile.set(f.full, lastTurn);
+
+    if (turnOpen) {
+      dshOpenFiles.add(f.full);
+      openByAgent.add(targetId);
+      dshQuickPulseByAgent.delete(targetId);
+      setAgentActivity(
+        targetId,
+        stepKind === "start" ? "working" : "thinking",
+        title ? `${title.slice(0, 14)}...` : `${model} 处理中...`,
+        Date.now(),
+        0
+      );
+    } else {
+      if (wasOpen) {
+        dshOpenFiles.delete(f.full);
+        closedByAgent.add(targetId);
+      } else if (bridgeInitialized && changed && (prevTurn === undefined || lastTurn > prevTurn || Date.now() - f.mtimeMs < 5000)) {
+        dshQuickPulseByAgent.set(targetId, Date.now() + 6000);
+        setAgentActivity(targetId, "working", title ? `${title.slice(0, 14)}...` : `${model} 处理中...`, Date.now(), 0);
+      }
+    }
+  }
+
+  for (const [agentId, sum] of tokensByAgent.entries()) {
+    if (agentStates[agentId] && sum > agentStates[agentId].tokensToday) {
+      agentStates[agentId].tokensToday = sum;
+    }
+  }
+
+  for (const agent of Object.values(agentStates).filter((a) => a.harness === "deepseek")) {
+    if (openByAgent.has(agent.id)) continue;
+    const pulseUntil = dshQuickPulseByAgent.get(agent.id) || 0;
+    if (pulseUntil > Date.now()) continue;
+
+    if ((closedByAgent.has(agent.id) || pulseUntil > 0) && agent.source !== "http" && (agent.state === "working" || agent.state === "thinking")) {
+      dshQuickPulseByAgent.delete(agent.id);
+      const restStates = ["sleeping", "coffee", "gaming"];
+      agent.state = restStates[Math.floor(Math.random() * restStates.length)];
+      agent.bubble = agent.state === "sleeping" ? "" : "任务结束了，歇会儿~";
+      agent.lastActiveMs = Date.now() - ACTIVE_TIMEOUT_MS - 1000;
+    }
+  }
+}
+
+// ==================== 5. 空闲自然轮换摸鱼 ====================
+function updateIdleTransitions() {
+  const now = Date.now();
+  let gamingCount = 0;
+  let restroomCount = 0;
+
+  for (const agent of Object.values(agentStates)) {
+    const elapsed = now - agent.lastActiveMs;
+    if (agent.lastActiveMs === 0) {
+      agent.state = "sleeping";
+      agent.bubble = "";
+      continue;
+    }
+
+    if (elapsed > BREAK_TIMEOUT_MS) {
+      const shouldPickBreak =
+        agent.state === "working" ||
+        agent.state === "thinking" ||
+        (agent.nextBreakSwitchMs > 0 && now >= agent.nextBreakSwitchMs);
+
+      if (shouldPickBreak) {
+        const pool = BREAK_STATES.filter(
+          (s) =>
+            s !== agent.state &&
+            !(s === "gaming" && gamingCount >= 2) &&
+            !(s === "restroom" && restroomCount >= 1)
+        );
+        agent.state = pool[Math.floor(Math.random() * pool.length)] || "sleeping";
+        agent.bubble = agent.state === "sleeping" ? "" : "摸会儿鱼换换脑子~";
+        agent.nextBreakSwitchMs = now + 45000 + Math.floor(Math.random() * 45000);
+      }
+      if (agent.state === "gaming") gamingCount++;
+      if (agent.state === "restroom") restroomCount++;
+    } else if (elapsed > ACTIVE_TIMEOUT_MS) {
+      if (agent.state === "working" || agent.state === "thinking") {
+        agent.state = "sleeping";
+        agent.bubble = "";
+        agent.nextBreakSwitchMs = now + 35000;
+      }
+    } else {
+      agent.nextBreakSwitchMs = 0;
+    }
+  }
+}
+
+// ==================== 5.5 扫描各 Harness 下的默认角色 / 预设 / 近期项目 ====================
+function discoverAgentsByHarness() {
+  const result = {
+    antigravity: [],
+    codex: [],
+    deepseek: [],
+    claude: [],
+  };
+
+  // 1. Antigravity
+  result.antigravity.push({ label: "默认", name: "Antigravity", matchMode: "default", matchKeyword: "" });
+
+  // 2. Codex：默认 + 今日会话发现的项目/Bot
+  result.codex.push({ label: "默认", name: "Codex", matchMode: "default", matchKeyword: "" });
+  const codexSeen = new Set();
+  try {
+    const now = new Date();
+    const todayDir = path.join(HOME, ".codex", "sessions", String(now.getFullYear()), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0"));
+    for (const f of fs.readdirSync(todayDir).filter((x) => x.endsWith(".jsonl")).slice(-20)) {
+      const meta = getCodexSessionMeta(path.join(todayDir, f));
+      const folder = path.basename(meta.cwd || "");
+      if (folder && !codexSeen.has("cwd:" + folder)) {
+        codexSeen.add("cwd:" + folder);
+        result.codex.push({ label: `项目/Bot · ${folder}`, name: `Codex · ${folder}`, matchMode: "cwd", matchKeyword: folder });
+      }
+    }
+  } catch {}
+
+  // 3. DeepSeek Harness (~/.dsh)：默认 + 已安装预设 + 近期项目/Bot
+  result.deepseek.push({ label: "默认", name: "DeepSeek", matchMode: "default", matchKeyword: "" });
+  const dshSeen = new Set();
+  try {
+    for (const p of fs.readdirSync(path.join(HOME, ".dsh", ".agent-presets"))) {
+      if (!dshSeen.has("preset:" + p)) {
+        dshSeen.add("preset:" + p);
+        result.deepseek.push({ label: `Agent 预设 · ${p}`, name: `DSH · ${p}`, matchMode: "keyword", matchKeyword: p });
+      }
+    }
+  } catch {}
+  try {
+    const cacheDir = path.join(HOME, ".dsh", "storages", "session_projcache", "sessions");
+    const files = fs
+      .readdirSync(cacheDir)
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => ({ full: path.join(cacheDir, f), st: safeStat(path.join(cacheDir, f)) }))
+      .filter((x) => x.st)
+      .sort((a, b) => b.st.mtimeMs - a.st.mtimeMs)
+      .slice(0, 12);
+    for (const item of files) {
+      try {
+        const obj = JSON.parse(fs.readFileSync(item.full, "utf8"));
+        const cwd = obj?.record?.identity?.cwd || obj?.record?.rows?.workingDirectory?.val || "";
+        const folder = path.basename(cwd);
+        if (folder && !dshSeen.has("cwd:" + folder)) {
+          dshSeen.add("cwd:" + folder);
+          result.deepseek.push({ label: `项目/Bot · ${folder}`, name: `DSH · ${folder}`, matchMode: "cwd", matchKeyword: folder });
+        }
+      } catch {}
+    }
+  } catch {}
+
+  // 4. Claude Code：默认 + 近期项目
+  result.claude.push({ label: "默认", name: "Claude", matchMode: "default", matchKeyword: "" });
+  try {
+    const projDir = path.join(HOME, ".claude", "projects");
+    const dirs = fs
+      .readdirSync(projDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => ({ name: e.name, st: safeStat(path.join(projDir, e.name)) }))
+      .filter((x) => x.st)
+      .sort((a, b) => b.st.mtimeMs - a.st.mtimeMs)
+      .slice(0, 6);
+    for (const d of dirs) {
+      const shortName = d.name.split("-").slice(-2).join("-") || d.name;
+      result.claude.push({ label: `项目 · ${shortName}`, name: `Claude · ${shortName}`, matchMode: "cwd", matchKeyword: shortName });
+    }
+  } catch {}
+
+  return result;
+}
+
+// ==================== 6. SSE + HTTP + WebSocket 服务 ====================
+const wsClients = new Set();
+const sseClients = new Set();
+
+function encodeWsText(str) {
+  const payload = Buffer.from(str, "utf8");
+  const len = payload.length;
+  let header;
+  if (len < 126) {
+    header = Buffer.alloc(2);
+    header[0] = 0x81;
+    header[1] = len;
+  } else if (len < 65536) {
+    header = Buffer.alloc(4);
+    header[0] = 0x81;
+    header[1] = 126;
+    header.writeUInt16BE(len, 2);
+  } else {
+    header = Buffer.alloc(10);
+    header[0] = 0x81;
+    header[1] = 127;
+    header.writeBigUInt64BE(BigInt(len), 2);
+  }
+  return Buffer.concat([header, payload]);
+}
+
+function getSnapshotPayload() {
+  const agents = Object.values(agentStates);
+  const totalTokens = agents.reduce((sum, a) => sum + (a.tokensToday || 0), 0);
+  return JSON.stringify({
+    type: "snapshot",
+    timestamp: Date.now(),
+    clients: wsClients.size + sseClients.size,
+    deskCount,
+    totalTokens,
+    agents,
+  });
+}
+
+let lastBroadcastJson = "";
+function broadcastState(force = false) {
+  const payload = getSnapshotPayload();
+  if (!force && payload === lastBroadcastJson) return;
+  lastBroadcastJson = payload;
+
+  const sseChunk = `data: ${payload}\n\n`;
+  for (const res of sseClients) {
+    if (res.writableEnded || res.destroyed) {
+      sseClients.delete(res);
+      continue;
+    }
+    try {
+      res.write(sseChunk);
+    } catch {
+      sseClients.delete(res);
+    }
+  }
+
+  const frame = encodeWsText(payload);
+  for (const socket of wsClients) {
+    if (socket.destroyed || !socket.writable) {
+      wsClients.delete(socket);
+      continue;
+    }
+    try {
+      socket.write(frame);
+    } catch {
+      wsClients.delete(socket);
+    }
+  }
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    req.on("data", (chunk) => {
+      body += chunk;
+      if (body.length > 262144) req.destroy();
+    });
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(body || "{}"));
+      } catch (e) {
+        reject(e);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Private-Network", "true");
+
+  if (req.method === "OPTIONS") {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
+  const reqPath = (req.url || "/").split("?")[0];
+
+  if (req.method === "GET" && reqPath === "/events") {
+    console.log(`[Bridge] SSE client connected (${sseClients.size + 1})`);
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Private-Network": "true",
+    });
+    res.write(`data: ${getSnapshotPayload()}\n\n`);
+    sseClients.add(res);
+    req.on("close", () => sseClients.delete(res));
+    return;
+  }
+
+  if (req.method === "GET" && (reqPath === "/office" || reqPath === "/office/")) {
+    const htmlPath = path.join(__dirname, "index.html");
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+    res.end(fs.readFileSync(htmlPath, "utf8"));
+    return;
+  }
+
+  if (req.method === "GET" && (reqPath === "/" || reqPath === "/status")) {
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+    res.end(getSnapshotPayload());
+    return;
+  }
+
+  // 扫描 assets/tv-games 里的自定义主机游戏 GIF/WebP
+  if (req.method === "GET" && reqPath === "/api/tv-games") {
+    const dir = path.join(__dirname, "assets", "tv-games");
+    let files = [];
+    try {
+      files = fs
+        .readdirSync(dir)
+        .filter((f) => /\.(gif|webp|png|jpg|jpeg)$/i.test(f))
+        .map((f) => `/assets/tv-games/${encodeURIComponent(f)}`);
+    } catch {}
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+    res.end(JSON.stringify({ ok: true, files }));
+    return;
+  }
+
+  // 静态资源服务（用于加载 assets/tv-games/*.gif 等）
+  if (req.method === "GET" && reqPath.startsWith("/assets/")) {
+    const rel = decodeURIComponent(reqPath.slice("/assets/".length));
+    const full = path.resolve(__dirname, "assets", rel);
+    const assetsRoot = path.resolve(__dirname, "assets");
+    if (full.startsWith(assetsRoot) && fs.existsSync(full) && fs.statSync(full).isFile()) {
+      const ext = path.extname(full).toLowerCase();
+      const mime = { ".gif": "image/gif", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" }[ext] || "application/octet-stream";
+      res.writeHead(200, { "Content-Type": mime, "Cache-Control": "public, max-age=60" });
+      fs.createReadStream(full).pipe(res);
+      return;
+    }
+  }
+
+  // 自动拉取各 Harness 下已发现的子 Agent / 预设 / 近期项目列表
+  if (req.method === "GET" && reqPath === "/api/discover") {
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+    res.end(JSON.stringify({ ok: true, harnesses: discoverAgentsByHarness() }));
+    return;
+  }
+
+  // 保存办公桌数量与 Agent 配置（前端增删办公桌、点击椅子保存角色时调用）
+  if (req.method === "POST" && reqPath === "/api/layout") {
+    try {
+      const payload = await readJsonBody(req);
+      if (typeof payload.deskCount === "number") {
+        deskCount = Math.max(6, Math.min(24, Math.floor(payload.deskCount)));
+      }
+      if (Array.isArray(payload.agents)) {
+        config.agents = payload.agents;
+        rebuildRosterFromConfig();
+      }
+      saveConfigToDisk();
+      broadcastState(true);
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: true, deskCount, agents: Object.values(agentStates) }));
+    } catch (err) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: false, error: err.message }));
+    }
+    return;
+  }
+
+  if (req.method === "POST" && reqPath === "/event") {
+    try {
+      const evt = await readJsonBody(req);
+      const id = String(evt.agentId || evt.id || evt.harness || "deepseek").toLowerCase();
+      const statusMap = {
+        coding: "working",
+        tool_use: "working",
+        working: "working",
+        thinking: "thinking",
+        idle: "sleeping",
+        done: "coffee",
+        sleeping: "sleeping",
+        coffee: "coffee",
+        gaming: "gaming",
+        treadmill: "gaming",
+        restroom: "restroom",
+        chatting: "chatting",
+      };
+      const mapped = statusMap[String(evt.status || "working").toLowerCase()] || "working";
+      const tokens = (Number(evt.tokens?.input) || 0) + (Number(evt.tokens?.output) || 0) + (Number(evt.tokens) || 0);
+
+      if (agentStates[id]) {
+        setAgentActivity(id, mapped, evt.bubble || evt.detail || "", Date.now(), tokens);
+        agentStates[id].source = "http";
+      }
+      broadcastState(true);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+    } catch (err) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: false, error: err.message }));
+    }
+    return;
+  }
+
+  res.writeHead(404);
+  res.end("Not Found");
+});
+
+server.on("upgrade", (req, socket) => {
+  const key = req.headers["sec-websocket-key"];
+  if (!key) {
+    socket.destroy();
+    return;
+  }
+  const accept = crypto
+    .createHash("sha1")
+    .update(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
+    .digest("base64");
+
+  socket.write(
+    [
+      "HTTP/1.1 101 Switching Protocols",
+      "Upgrade: websocket",
+      "Connection: Upgrade",
+      `Sec-WebSocket-Accept: ${accept}`,
+      "",
+      "",
+    ].join("\r\n")
+  );
+
+  wsClients.add(socket);
+  socket.write(encodeWsText(getSnapshotPayload()));
+  socket.on("close", () => wsClients.delete(socket));
+  socket.on("error", () => wsClients.delete(socket));
+});
+
+function tick() {
+  pollAntigravity();
+  pollCodex();
+  pollClaude();
+  pollDeepSeekHarness();
+  updateIdleTransitions();
+  broadcastState();
+  bridgeInitialized = true;
+}
+
+server.listen(PORT, "127.0.0.1", () => {
+  console.log(`[Agent Office Bridge] Running at http://127.0.0.1:${PORT} (Office: http://127.0.0.1:${PORT}/office)`);
+  tick();
+  setInterval(tick, POLL_MS);
+});

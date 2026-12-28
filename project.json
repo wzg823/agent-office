@@ -1,0 +1,72 @@
+{
+  "title": "Agent Office · 多 Harness 虚拟办公室",
+  "description": "极简白模风格的多 Agent 虚拟办公室动态壁纸，支持未来接入 Codex / Antigravity / DeepSeek 实时状态。",
+  "type": "web",
+  "file": "index.html",
+  "general": {
+    "supportsaudioprocessing": false,
+    "properties": {
+      "theme_mode": {
+        "order": 1,
+        "text": "主题风格",
+        "type": "combo",
+        "value": "light",
+        "options": [
+          { "label": "极简纯白（原版风格）", "value": "light" },
+          { "label": "护眼暗灰", "value": "dark" }
+        ]
+      },
+      "auto_demo": {
+        "order": 2,
+        "text": "自动演示模式（无后台连接时随机活动）",
+        "type": "bool",
+        "value": true
+      },
+      "show_hud": {
+        "order": 3,
+        "text": "显示右侧状态栏",
+        "type": "bool",
+        "value": false
+      },
+      "show_controls": {
+        "order": 4,
+        "text": "显示底部测试按钮",
+        "type": "bool",
+        "value": false
+      },
+      "fps_limit": {
+        "order": 5,
+        "text": "动画帧率上限（越低越省电）",
+        "type": "slider",
+        "min": 10,
+        "max": 60,
+        "value": 20,
+        "editable": true
+      },
+      "offset_x": {
+        "order": 6,
+        "text": "画面水平偏移（避开桌面图标）",
+        "type": "slider",
+        "min": -240,
+        "max": 240,
+        "value": 0,
+        "editable": true
+      },
+      "offset_y": {
+        "order": 7,
+        "text": "画面垂直偏移",
+        "type": "slider",
+        "min": -140,
+        "max": 140,
+        "value": 0,
+        "editable": true
+      },
+      "ws_url": {
+        "order": 8,
+        "text": "本地状态服务 WebSocket 地址（预留）",
+        "type": "textinput",
+        "value": "ws://127.0.0.1:4789"
+      }
+    }
+  }
+}

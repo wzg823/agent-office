@@ -1,0 +1,53 @@
+{
+  "port": 4789,
+  "pollIntervalMs": 500,
+  "activeTimeoutSec": 35,
+  "breakTimeoutSec": 75,
+  "deskCount": 6,
+  "agents": [
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "harness": "antigravity",
+      "isDefault": true,
+      "deskId": 0,
+      "scarf": "#ef4444",
+      "screenTheme": "blue",
+      "matchMode": "default",
+      "matchKeyword": ""
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "harness": "codex",
+      "isDefault": true,
+      "deskId": 1,
+      "scarf": "#10b981",
+      "screenTheme": "green",
+      "matchMode": "default",
+      "matchKeyword": ""
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "harness": "deepseek",
+      "isDefault": true,
+      "deskId": 2,
+      "scarf": "#06b6d4",
+      "screenTheme": "teal",
+      "matchMode": "default",
+      "matchKeyword": ""
+    },
+    {
+      "id": "claude-my68dhzo",
+      "name": "Claude · 22-ai",
+      "harness": "claude",
+      "isDefault": false,
+      "deskId": 3,
+      "scarf": "#f97316",
+      "screenTheme": "blue",
+      "matchMode": "cwd",
+      "matchKeyword": "22-ai"
+    }
+  ]
+}

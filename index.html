@@ -1,0 +1,2320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent 办公室 · 动态壁纸</title>
+  <style>
+    :root {
+      --bg: #fbfcfd;
+      --bg-radial-inner: #ffffff;
+      --bg-radial-outer: #f5f7fb;
+      --panel-bg: rgba(255, 255, 255, 0.9);
+      --border: rgba(15, 23, 42, 0.08);
+      --text: #111827;
+      --muted: #6b7280;
+    }
+
+    body.theme-dark {
+      --bg: #12151b;
+      --bg-radial-inner: #1a1f28;
+      --bg-radial-outer: #0e1116;
+      --panel-bg: rgba(24, 28, 36, 0.9);
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, var(--bg-radial-inner) 0%, var(--bg-radial-outer) 100%);
+      transition: background 0.3s ease;
+    }
+
+    body.theme-dark #office-svg {
+      filter: brightness(0.84) contrast(1.04);
+    }
+
+    .top-bar {
+      position: fixed;
+      top: 18px;
+      left: 24px;
+      right: 310px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 20;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.16);
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .brand-tag {
+      font-size: 11px;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.06);
+      padding: 3px 8px;
+      border-radius: 999px;
+      pointer-events: auto;
+    }
+
+    body.theme-dark .brand-tag {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .fps-badge {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+    }
+
+    .stage-wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 296px 68px 20px;
+      transition: padding 0.3s ease;
+    }
+
+    #office-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      transition: transform 0.2s ease, filter 0.3s ease;
+    }
+
+    .side-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 286px;
+      height: 100vh;
+      padding: 22px 18px 84px;
+      background: var(--panel-bg);
+      border-left: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 20;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .metrics-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .metric-card {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+
+    body.theme-dark .metric-card,
+    body.theme-dark .agent-row {
+      background: rgba(31, 36, 46, 0.9);
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .metric-value {
+      font-size: 18px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-sub {
+      font-size: 11px;
+      color: var(--muted);
+      opacity: 0.78;
+      margin-top: 3px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 2px;
+    }
+
+    .panel-section-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .mini-add-btn {
+      border: 1px solid var(--border);
+      background: #111827;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+
+    .mini-add-btn:hover {
+      opacity: 0.86;
+    }
+
+    body.theme-dark .mini-add-btn {
+      background: #f3f4f6;
+      color: #111827;
+    }
+
+    .agent-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .agent-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .agent-row:hover {
+      transform: translateY(-1px);
+      border-color: rgba(59, 130, 246, 0.4);
+    }
+
+    .scarf-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .agent-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .agent-name {
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .agent-state-pill {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(107, 114, 128, 0.12);
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .agent-state-pill.working {
+      background: rgba(59, 130, 246, 0.14);
+      color: #2563eb;
+    }
+
+    .agent-state-pill.thinking {
+      background: rgba(139, 92, 246, 0.14);
+      color: #7c3aed;
+    }
+
+    .agent-state-pill.chatting {
+      background: rgba(245, 158, 11, 0.16);
+      color: #d97706;
+    }
+
+    .agent-detail {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .panel-tip {
+      font-size: 11px;
+      color: var(--muted);
+      opacity: 0.85;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    .panel-tip kbd {
+      background: rgba(107, 114, 128, 0.14);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: monospace;
+    }
+
+    .demo-bar {
+      position: fixed;
+      bottom: 18px;
+      left: calc(50% - 140px);
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      backdrop-filter: blur(12px);
+      z-index: 30;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .demo-btn {
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .demo-btn:hover {
+      background: rgba(107, 114, 128, 0.12);
+    }
+
+    .demo-btn.active {
+      background: rgba(16, 185, 129, 0.14);
+      color: #059669;
+    }
+
+    .demo-btn.primary {
+      background: #111827;
+      color: #ffffff;
+    }
+
+    body.theme-dark .demo-btn.primary {
+      background: #f3f4f6;
+      color: #111827;
+    }
+
+    .app.hide-hud .side-panel,
+    .app.hide-hud .top-bar {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(12px);
+    }
+
+    .app.hide-hud .stage-wrap {
+      padding: 12px;
+    }
+
+    .app.hide-hud .demo-bar {
+      left: 50%;
+    }
+
+    .app.hide-controls .demo-bar {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 12px);
+    }
+
+    .restore-ui-btn {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 40;
+      border: 1px solid var(--border);
+      background: var(--panel-bg);
+      color: var(--muted);
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .app.browser-preview.hide-hud.hide-controls .restore-ui-btn {
+      pointer-events: auto;
+      opacity: 0.25;
+    }
+
+    .app.browser-preview.hide-hud.hide-controls .restore-ui-btn:hover {
+      opacity: 0.95;
+      color: var(--text);
+    }
+
+    /* 椅子可点击提示 */
+    .chair-node {
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+
+    .chair-node:hover .chair-hit-ring {
+      opacity: 1;
+    }
+
+    .chair-hit-ring {
+      opacity: 0;
+      transition: opacity 0.16s ease;
+      pointer-events: none;
+    }
+
+    .agent-node {
+      cursor: pointer;
+    }
+
+    .coffee-steam {
+      animation: steamRise 2s ease-in-out infinite;
+    }
+
+    @keyframes steamRise {
+      0% { transform: translateY(3px); opacity: 0.2; }
+      50% { transform: translateY(-4px); opacity: 0.85; }
+      100% { transform: translateY(-10px); opacity: 0; }
+    }
+
+    /* 椅子配置弹窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.28);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 380px;
+      max-width: calc(100vw - 32px);
+      background: #ffffff;
+      color: #111827;
+      border-radius: 18px;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    body.theme-dark .modal-card {
+      background: #1e232d;
+      color: #f3f4f6;
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .modal-close {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .modal-close:hover {
+      background: rgba(107, 114, 128, 0.14);
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .form-field input,
+    .form-field select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.02);
+      color: inherit;
+      font-size: 13px;
+      outline: none;
+      user-select: text;
+    }
+
+    body.theme-dark .form-field input,
+    body.theme-dark .form-field select {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .form-field input:focus,
+    .form-field select:focus {
+      border-color: #3b82f6;
+    }
+
+    .color-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .color-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .color-swatch:hover {
+      transform: scale(1.12);
+    }
+
+    .color-swatch.selected {
+      border-color: #111827;
+      box-shadow: 0 0 0 2px #ffffff inset;
+    }
+
+    body.theme-dark .color-swatch.selected {
+      border-color: #ffffff;
+    }
+
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .modal-actions-left,
+    .modal-actions-right {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: rgba(107, 114, 128, 0.1);
+    }
+
+    .btn-primary {
+      background: #111827;
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    .btn-primary:hover {
+      background: #1f2937;
+    }
+
+    body.theme-dark .btn-primary {
+      background: #f3f4f6;
+      color: #111827;
+    }
+
+    .btn-danger {
+      color: #dc2626;
+      border-color: rgba(220, 38, 38, 0.28);
+    }
+
+    .btn-danger:hover {
+      background: rgba(220, 38, 38, 0.08);
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="app hide-hud hide-controls">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-dot" id="conn-dot"></span>
+        <span class="brand-title">Agent 办公室</span>
+        <span class="brand-tag" id="conn-tag">演示模式</span>
+      </div>
+      <div class="fps-badge" id="fps-badge">20 FPS · 省电模式</div>
+    </header>
+
+    <main class="stage-wrap">
+      <svg id="office-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-label="Agent 办公室场景">
+        <defs>
+          <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="-12" dy="18" stdDeviation="14" flood-color="#1e293b" flood-opacity="0.09" />
+          </filter>
+          <filter id="desk-shadow" x="-30%" y="-30%" width="160%" height="170%">
+            <feDropShadow dx="-16" dy="22" stdDeviation="16" flood-color="#0f172a" flood-opacity="0.11" />
+          </filter>
+          <filter id="char-shadow" x="-40%" y="-40%" width="180%" height="180%">
+            <feDropShadow dx="-5" dy="10" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.16" />
+          </filter>
+          <filter id="screen-glow-blue" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="0" stdDeviation="8" flood-color="#3b82f6" flood-opacity="0.45" />
+          </filter>
+          <filter id="screen-glow-green" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="0" stdDeviation="8" flood-color="#10b981" flood-opacity="0.4" />
+          </filter>
+          <filter id="screen-glow-teal" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="0" stdDeviation="8" flood-color="#06b6d4" flood-opacity="0.4" />
+          </filter>
+          <filter id="bubble-shadow" x="-20%" y="-20%" width="140%" height="150%">
+            <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.08" />
+          </filter>
+
+          <linearGradient id="alcove-bg" x1="0" y1="0" x2="0.8" y2="1">
+            <stop offset="0%" stop-color="#eef1f5" />
+            <stop offset="45%" stop-color="#f7f8fa" />
+            <stop offset="100%" stop-color="#ffffff" />
+          </linearGradient>
+          <linearGradient id="desk-top" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff" />
+            <stop offset="100%" stop-color="#eef1f5" />
+          </linearGradient>
+          <linearGradient id="desk-edge" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#e5e9f0" />
+            <stop offset="100%" stop-color="#d7dde6" />
+          </linearGradient>
+          <linearGradient id="chair-white" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff" />
+            <stop offset="100%" stop-color="#e4e8ef" />
+          </linearGradient>
+          <linearGradient id="chair-dark" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#6b7280" />
+            <stop offset="50%" stop-color="#4b5563" />
+            <stop offset="100%" stop-color="#374151" />
+          </linearGradient>
+          <linearGradient id="screen-off" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#272c34" />
+            <stop offset="100%" stop-color="#111418" />
+          </linearGradient>
+          <linearGradient id="screen-blue" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#60a5fa" />
+            <stop offset="100%" stop-color="#2563eb" />
+          </linearGradient>
+          <linearGradient id="screen-green" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#34d399" />
+            <stop offset="100%" stop-color="#059669" />
+          </linearGradient>
+          <linearGradient id="screen-teal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#22d3ee" />
+            <stop offset="100%" stop-color="#0891b2" />
+          </linearGradient>
+          <linearGradient id="metal-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#e5e7eb" />
+            <stop offset="50%" stop-color="#cbd5e1" />
+            <stop offset="100%" stop-color="#94a3b8" />
+          </linearGradient>
+          <linearGradient id="eggplant-grad" x1="0.2" y1="0" x2="0.85" y2="1">
+            <stop offset="0%" stop-color="#7e22ce" />
+            <stop offset="45%" stop-color="#581c87" />
+            <stop offset="100%" stop-color="#3b0764" />
+          </linearGradient>
+          <linearGradient id="eggplant-cap" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#4ade80" />
+            <stop offset="100%" stop-color="#15803d" />
+          </linearGradient>
+          <linearGradient id="treadmill-belt" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#cbd5e1" />
+            <stop offset="50%" stop-color="#94a3b8" />
+            <stop offset="100%" stop-color="#cbd5e1" />
+          </linearGradient>
+          <linearGradient id="stall-steel">
+            <stop stop-color="#a0afc1" />
+            <stop offset=".35" stop-color="#f3f6fa" />
+            <stop offset=".7" stop-color="#c4cfdd" />
+            <stop offset="1" stop-color="#91a1b6" />
+          </linearGradient>
+          <g id="stall-support" fill="url(#stall-steel)">
+            <ellipse cy="214" rx="9" ry="1.7" fill="#475569" opacity=".13" />
+            <rect x="-3" y="185" width="6" height="27" />
+            <path d="M-5 185 H5 V189 L3 191 H-3 L-5 189 Z" />
+            <path d="M-3 207 H3 L4 210 H5 Q6 210 6 212 V213 H-6 V212 Q-6 210 -5 210 H-4 Z" />
+            <rect x="-6" y="212.5" width="12" height="1.5" rx=".75" fill="#8696ab" />
+          </g>
+          <g id="stall-lock">
+            <circle cy="1" r="7" fill="#475569" opacity=".16" />
+            <circle r="7" fill="url(#metal-grad)" stroke="#93a3b7" stroke-width=".8" />
+            <circle r="5" stroke="#f8fafc" stroke-width="1" />
+          </g>
+        </defs>
+
+        <!-- 左侧休闲区 -->
+        <g id="leisure-zone">
+          <rect x="210" y="65" width="320" height="248" rx="4" fill="url(#alcove-bg)" />
+          <rect x="210" y="325" width="320" height="252" rx="4" fill="url(#alcove-bg)" />
+          <rect x="210" y="589" width="320" height="246" rx="4" fill="url(#alcove-bg)" />
+          <rect x="210" y="313" width="320" height="12" fill="#ffffff" />
+          <rect x="210" y="577" width="320" height="12" fill="#ffffff" />
+
+          <!-- 茶水间 -->
+          <g id="zone-coffee" transform="translate(210, 65)">
+            <g filter="url(#soft-shadow)">
+              <rect x="0" y="42" width="305" height="62" rx="3" fill="url(#desk-top)" />
+              <rect x="0" y="104" width="305" height="44" rx="2" fill="#f1f4f8" />
+              <rect x="0" y="104" width="62" height="118" rx="2" fill="#f3f5f9" />
+              <rect x="0" y="42" width="62" height="145" rx="3" fill="#ffffff" />
+              <line x1="62" y1="104" x2="62" y2="148" stroke="#e2e8f0" stroke-width="1.5" />
+              <line x1="122" y1="104" x2="122" y2="148" stroke="#e2e8f0" stroke-width="1.5" />
+              <line x1="182" y1="104" x2="182" y2="148" stroke="#e2e8f0" stroke-width="1.5" />
+              <line x1="242" y1="104" x2="242" y2="148" stroke="#e2e8f0" stroke-width="1.5" />
+            </g>
+
+            <!-- 台面 8 个咖啡杯槽位（初始 0 杯，点击咖啡机制作，小人喝了少一杯） -->
+            <g id="coffee-cups-slots" transform="translate(102, 52)">
+              <g class="coffee-cup-slot" transform="translate(0, 0)" opacity="0"><path d="M-8 0 L-6 13 Q0 16 6 13 L8 0 Z" fill="#c26d43"/><ellipse cx="0" cy="0" rx="8" ry="4" fill="#6b3e26"/></g>
+              <g class="coffee-cup-slot" transform="translate(26, 0)" opacity="0"><path d="M-8 0 L-6 13 Q0 16 6 13 L8 0 Z" fill="#c26d43"/><ellipse cx="0" cy="0" rx="8" ry="4" fill="#6b3e26"/></g>
+              <g class="coffee-cup-slot" transform="translate(52, 0)" opacity="0"><path d="M-8 0 L-6 13 Q0 16 6 13 L8 0 Z" fill="#c26d43"/><ellipse cx="0" cy="0" rx="8" ry="4" fill="#6b3e26"/></g>
+              <g class="coffee-cup-slot" transform="translate(78, 0)" opacity="0"><path d="M-8 0 L-6 13 Q0 16 6 13 L8 0 Z" fill="#c26d43"/><ellipse cx="0" cy="0" rx="8" ry="4" fill="#6b3e26"/></g>
+              <g class="coffee-cup-slot" transform="translate(0, 22)" opacity="0"><path d="M-8 0 L-6 13 Q0 16 6 13 L8 0 Z" fill="#d4845a"/><ellipse cx="0" cy="0" rx="8" ry="4" fill="#7c4a2d"/></g>
+              <g class="coffee-cup-slot" transform="translate(26, 22)" opacity="0"><path d="M-8 0 L-6 13 Q0 16 6 13 L8 0 Z" fill="#d4845a"/><ellipse cx="0" cy="0" rx="8" ry="4" fill="#7c4a2d"/></g>
+              <g class="coffee-cup-slot" transform="translate(52, 22)" opacity="0"><path d="M-8 0 L-6 13 Q0 16 6 13 L8 0 Z" fill="#d4845a"/><ellipse cx="0" cy="0" rx="8" ry="4" fill="#7c4a2d"/></g>
+              <g class="coffee-cup-slot" transform="translate(78, 22)" opacity="0"><path d="M-8 0 L-6 13 Q0 16 6 13 L8 0 Z" fill="#d4845a"/><ellipse cx="0" cy="0" rx="8" ry="4" fill="#7c4a2d"/></g>
+            </g>
+
+            <!-- 写实商用全自动现磨咖啡机（点击可制作咖啡，最多放 8 杯） -->
+            <g id="coffee-machine-btn" transform="translate(218, 4)" style="cursor:pointer;">
+              <title>点击制作咖啡（最多 8 杯）</title>
+              <!-- 紧贴机底的微弱接触阴影（不污染下方柜门） -->
+              <rect x="2" y="87.5" width="54" height="3.5" rx="1.75" fill="rgba(15, 23, 42, 0.08)" />
+              <!-- 顶部左仓：透明咖啡豆仓（装满深焙咖啡豆） -->
+              <rect x="4" y="0" width="24" height="22" rx="2" fill="#2b1e16" stroke="#cbd5e1" stroke-width="1.2" />
+              <g fill="#4a3122" stroke="#1f140e" stroke-width="0.6">
+                <ellipse cx="9" cy="6" rx="3" ry="2" transform="rotate(20 9 6)" />
+                <ellipse cx="16" cy="5" rx="3" ry="2" transform="rotate(-15 16 5)" />
+                <ellipse cx="22" cy="7" rx="2.8" ry="1.9" transform="rotate(35 22 7)" />
+                <ellipse cx="11" cy="11" rx="3" ry="2" transform="rotate(-25 11 11)" />
+                <ellipse cx="18" cy="11" rx="3" ry="2" transform="rotate(15 18 11)" />
+                <ellipse cx="24" cy="13" rx="2.5" ry="1.8" transform="rotate(-10 24 13)" />
+                <ellipse cx="9" cy="16" rx="3" ry="2" transform="rotate(10 9 16)" />
+                <ellipse cx="16" cy="17" rx="3" ry="2" transform="rotate(-20 16 17)" />
+                <ellipse cx="23" cy="18" rx="2.8" ry="1.8" transform="rotate(25 23 18)" />
+              </g>
+              <!-- 豆仓玻璃高光 -->
+              <rect x="5" y="1" width="5" height="20" fill="#ffffff" opacity="0.18" />
+
+              <!-- 顶部右仓：半透明磨砂奶粉/水箱仓 -->
+              <rect x="31" y="0" width="23" height="22" rx="2" fill="#eef2f6" stroke="#cbd5e1" stroke-width="1.2" />
+              <path d="M33 2 Q42 5 52 2" stroke="#ffffff" stroke-width="1.5" fill="none" />
+
+              <!-- 机身银色不锈钢外壳底座 -->
+              <rect x="1" y="21" width="56" height="68" rx="3" fill="url(#metal-grad)" />
+              <!-- 下部冲煮区凹槽 -->
+              <rect x="5" y="57" width="48" height="28" rx="1.5" fill="#94a3b8" opacity="0.45" />
+              <!-- 底部不锈钢接水盘 -->
+              <rect x="4" y="83" width="50" height="6" rx="1.5" fill="#cbd5e1" stroke="#94a3b8" stroke-width="0.8" />
+              <line x1="8" y1="85" x2="50" y2="85" stroke="#64748b" stroke-width="1" stroke-dasharray="2 2" />
+
+              <!-- 正面黑色玻璃触控屏面板 -->
+              <rect x="3" y="22" width="52" height="34" rx="2" fill="#0f1216" />
+              <!-- 屏幕玻璃微斜反光 -->
+              <polygon points="3,22 24,22 12,56 3,56" fill="#ffffff" opacity="0.06" />
+              <!-- 彩色饮品选择菜单屏幕 -->
+              <rect x="11" y="27" width="36" height="21" rx="1.2" fill="#1e242d" stroke="#334155" stroke-width="0.6" />
+              <!-- 菜单里 4x2 饮品小杯图标 -->
+              <g>
+                <rect x="14" y="30" width="5" height="4.5" rx="0.8" fill="#d97706" />
+                <rect x="22" y="30" width="5" height="4.5" rx="0.8" fill="#b45309" />
+                <rect x="30" y="30" width="5" height="4.5" rx="0.8" fill="#e2e8f0" />
+                <rect x="38" y="30" width="5" height="4.5" rx="0.8" fill="#f59e0b" />
+                <rect x="14" y="38" width="5" height="4.5" rx="0.8" fill="#f3f4f6" />
+                <rect x="22" y="38" width="5" height="4.5" rx="0.8" fill="#fde68a" />
+                <rect x="30" y="38" width="5" height="4.5" rx="0.8" fill="#84cc16" />
+                <rect x="38" y="38" width="5" height="4.5" rx="0.8" fill="#d97706" />
+              </g>
+              <!-- 右下角物理圆形电源键 + 红/绿状态灯 -->
+              <circle cx="48" cy="51.5" r="2.2" fill="#e2e8f0" stroke="#64748b" stroke-width="0.6" />
+              <circle cx="48" cy="51.5" r="1" fill="#334155" />
+              <circle id="coffee-led" cx="43" cy="51.5" r="1.2" fill="#10b981" />
+
+              <!-- 左侧长蒸汽奶泡管（带黑色防烫橡胶套） -->
+              <line x1="11" y1="56" x2="11" y2="80" stroke="#e2e8f0" stroke-width="2.4" stroke-linecap="round" />
+              <rect x="9.3" y="61" width="3.4" height="7" rx="1" fill="#1e293b" />
+
+              <!-- 中间宽大银色出液头（带两条暖黄氛围灯条） -->
+              <rect x="23" y="56" width="12" height="19" rx="2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8" />
+              <line x1="26.5" y1="57" x2="26.5" y2="73" stroke="#fef08a" stroke-width="1.2" />
+              <line x1="31.5" y1="57" x2="31.5" y2="73" stroke="#fef08a" stroke-width="1.2" />
+              <rect x="25" y="74" width="8" height="2.2" rx="1" fill="#334155" />
+
+              <!-- 右侧短热水出水管 -->
+              <line x1="47" y1="56" x2="47" y2="72" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round" />
+              <ellipse cx="47" cy="72.5" rx="2.2" ry="1.4" fill="#cbd5e1" />
+
+              <!-- 泡咖啡蒸汽动画 -->
+              <g id="coffee-steam" class="coffee-steam" opacity="0">
+                <path d="M26 81 Q23 74 27 68" stroke="#94a3b8" stroke-width="1.8" fill="none" stroke-linecap="round" />
+                <path d="M32 81 Q35 74 31 68" stroke="#94a3b8" stroke-width="1.8" fill="none" stroke-linecap="round" />
+              </g>
+            </g>
+          </g>
+
+          <!-- 2. 游戏角（超窄边框写实大电视 + 俯视角手柄 + 双人沙发，支持 2 人同屏开黑） -->
+          <g id="zone-gaming" transform="translate(210, 325)">
+            <!-- 极简低矮白色电视柜 + 游戏主机 + 俯视角双人手柄 -->
+            <g transform="translate(52, 92)" filter="url(#soft-shadow)">
+              <!-- 电视柜主体 -->
+              <rect x="0" y="0" width="216" height="22" rx="2" fill="url(#desk-top)" />
+              <rect x="0" y="20" width="216" height="4" rx="1" fill="#e2e8f0" />
+              <!-- 极简白色主机（PS5风格） -->
+              <rect x="164" y="-8" width="38" height="10" rx="2" fill="#ffffff" stroke="#e2e8f0" />
+              <line x1="170" y1="-3" x2="194" y2="-3" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" id="console-led" opacity="0.25" />
+
+              <!-- 俯视角无线手柄 1（左座无人时平放在柜面上，有人打游戏时被拿走） -->
+              <g id="table-pad-1" transform="translate(34, 8)">
+                <path d="M-11 -4 Q-14 -4 -14 2 Q-14 7 -10 8 Q-7 8 -5 4 L5 4 Q7 8 10 8 Q14 7 14 2 Q14 -4 11 -4 Q6 -6 0 -5 Q-6 -6 -11 -4 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />
+                <circle cx="-6" cy="0" r="1.8" fill="#475569" />
+                <circle cx="5.5" cy="-1.5" r="1.1" fill="#ef4444" />
+                <circle cx="8" cy="0.5" r="1.1" fill="#3b82f6" />
+                <circle cx="5.5" cy="2" r="1.1" fill="#10b981" />
+              </g>
+
+              <!-- 俯视角无线手柄 2（右座无人时平放在柜面上，第 2 人坐下时被拿走） -->
+              <g id="table-pad-2" transform="translate(72, 9) rotate(-8)">
+                <path d="M-11 -4 Q-14 -4 -14 2 Q-14 7 -10 8 Q-7 8 -5 4 L5 4 Q7 8 10 8 Q14 7 14 2 Q14 -4 11 -4 Q6 -6 0 -5 Q-6 -6 -11 -4 Z" fill="#1e293b" stroke="#0f172a" stroke-width="1" />
+                <circle cx="-6" cy="0" r="1.8" fill="#64748b" />
+                <circle cx="5.5" cy="-1.5" r="1.1" fill="#f97316" />
+                <circle cx="8" cy="0.5" r="1.1" fill="#38bdf8" />
+                <circle cx="5.5" cy="2" r="1.1" fill="#22c55e" />
+              </g>
+            </g>
+
+            <!-- 写实超窄边框 OLED 大电视（极小圆角 + 金属双脚支架 + 玻璃微反光） -->
+            <g transform="translate(66, 8)" filter="url(#soft-shadow)">
+              <!-- 金属双脚支架 -->
+              <line x1="36" y1="84" x2="28" y2="92" stroke="#64748b" stroke-width="2.5" stroke-linecap="round" />
+              <line x1="152" y1="84" x2="160" y2="92" stroke="#64748b" stroke-width="2.5" stroke-linecap="round" />
+              <!-- 超窄外框（1.5px 极微圆角，2px 边框） -->
+              <rect x="0" y="0" width="188" height="86" rx="1.5" fill="#111418" />
+              <!-- 底部极细拉丝金属边 -->
+              <rect x="0" y="84.5" width="188" height="1.5" fill="#475569" />
+              <!-- 熄屏面板 -->
+              <rect x="2" y="2" width="184" height="81.5" rx="0.5" fill="url(#screen-off)" id="tv-screen-bg" />
+
+              <clipPath id="tv-clip">
+                <rect x="2" y="2" width="184" height="81.5" rx="0.5" />
+              </clipPath>
+
+              <!-- 真实主机游戏 GIF 播放层 -->
+              <g id="tv-content" clip-path="url(#tv-clip)" opacity="0">
+                <image id="tv-gif-img" x="2" y="2" width="184" height="81.5" preserveAspectRatio="xMidYMid slice" href="" />
+              </g>
+
+              <!-- 屏幕玻璃微斜反光（增强写实质感） -->
+              <polygon points="2,2 82,2 42,83.5 2,83.5" fill="#ffffff" opacity="0.045" pointer-events="none" />
+              <!-- 极细电源指示灯 -->
+              <circle id="tv-power-led" cx="94" cy="85.2" r="1" fill="#ef4444" opacity="0.7" />
+            </g>
+
+            <!-- 双人极简白色大沙发 -->
+            <g transform="translate(58, 148)" filter="url(#soft-shadow)">
+              <rect x="8" y="14" width="188" height="58" rx="12" fill="url(#desk-top)" />
+              <line x1="102" y1="18" x2="102" y2="66" stroke="#e2e8f0" stroke-width="1.5" />
+              <rect x="0" y="10" width="22" height="68" rx="8" fill="#ffffff" stroke="#e5e9f0" />
+              <rect x="182" y="10" width="22" height="68" rx="8" fill="#ffffff" stroke="#e5e9f0" />
+            </g>
+          </g>
+
+          <!-- 3. 写字楼极简厕所单间（极细不锈钢地脚 + 落地一体式马桶底座 + 拨动switch锁 + 无底色WC贴标） -->
+          <g id="zone-restroom" transform="translate(210, 589)">
+            <!-- 地面线与柔光阴影 -->
+            <line x1="28" y1="214" x2="292" y2="214" stroke="#e2e8f0" stroke-width="1.2" />
+            <ellipse cx="144" cy="216" rx="86" ry="6" fill="rgba(15, 23, 42, 0.05)" />
+
+            <!-- 右上角无背景底色的 WC 贴标（经典深蓝男女小人 + 中间竖线 + WC） -->
+            <g transform="translate(254, 14)">
+              <g fill="#1e3a8a">
+                <circle cx="8" cy="4.5" r="2.3" />
+                <rect x="4.5" y="8" width="7" height="8" rx="1.6" />
+                <rect x="5.3" y="15.5" width="2.3" height="6.5" rx="1" />
+                <rect x="8.4" y="15.5" width="2.3" height="6.5" rx="1" />
+              </g>
+              <rect x="15.2" y="2.5" width="1.4" height="20" rx="0.7" fill="#1e3a8a" />
+              <g fill="#1e3a8a">
+                <circle cx="24" cy="4.5" r="2.3" />
+                <path d="M21 8 L27 8 L29 16.5 L25.8 16.5 L25.8 22 L22.2 22 L22.2 16.5 L19 16.5 Z" />
+              </g>
+              <text x="16" y="30.5" text-anchor="middle" font-size="6.8" font-weight="800" letter-spacing="1" fill="#1e3a8a">WC</text>
+            </g>
+
+            <!-- 左侧墙体轮廓 -->
+            <rect x="52" y="36" width="18" height="178" fill="#f1f5f9" />
+            <line x1="70" y1="36" x2="70" y2="214" stroke="#e2e8f0" stroke-width="1" />
+
+            <!-- 隔间底部矮镂空处可见的一体式白瓷马桶底座（避开钢脚、带圆润裙边弧度与地面微阴影） -->
+            <g id="restroom-interior">
+              <!-- 马桶底部地面柔影 -->
+              <ellipse cx="115" cy="213" rx="20" ry="3.2" fill="rgba(15, 23, 42, 0.08)" />
+              <!-- 一体式白瓷裙边底座（左平直、右圆润微收弧） -->
+              <path d="M96 194 L132 194 Q134 205 129 211 Q125 213 114 213 L97 213 Q95 213 95 209 Z" fill="#ffffff" stroke="#cfd8e3" stroke-width="1" />
+              <!-- 右侧陶瓷弧面反光与阴影 -->
+              <path d="M120 195 L131 195 Q133 205 128 210.5 Q125 212 119 212 Z" fill="#eef2f6" />
+              <!-- 底部瓷砖接缝线 -->
+              <path d="M96 212 Q114 214 128 211.5" stroke="#cbd5e1" stroke-width="0.9" fill="none" />
+            </g>
+
+            <!-- 有人使用时：矮镂空处露出两条纯黑细线条小腿（无脚掌形状，与茄子细线腿一致） -->
+            <g id="restroom-feet" opacity="0">
+              <line x1="138" y1="196" x2="138" y2="213" stroke="#1f1926" stroke-width="3.6" stroke-linecap="round" />
+              <line x1="150" y1="196" x2="150" y2="213" stroke="#1f1926" stroke-width="3.6" stroke-linecap="round" />
+            </g>
+
+            <!-- 纤细矮不锈钢地脚（压低镂空高度至 18px） -->
+            <g id="stall-legs">
+              <rect x="88" y="196" width="2.8" height="18" rx="1" fill="url(#metal-grad)" />
+              <ellipse cx="89.4" cy="214" rx="4.5" ry="1.5" fill="#94a3b8" />
+              <rect x="178" y="196" width="2.8" height="18" rx="1" fill="url(#metal-grad)" />
+              <ellipse cx="179.4" cy="214" rx="4.5" ry="1.5" fill="#94a3b8" />
+            </g>
+
+            <!-- 顶部银灰铝合金横梁 + 右侧窄门柱 -->
+            <rect x="70" y="38" width="118" height="4.5" rx="1" fill="url(#metal-grad)" />
+            <rect x="178" y="42.5" width="7" height="155.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.9" />
+
+            <!-- 侧视图白色实体隔板（向下延伸至 y=198，压低镂空） -->
+            <g id="restroom-side-panel" filter="url(#soft-shadow)" opacity="1">
+              <rect x="70" y="42.5" width="108" height="155.5" fill="url(#desk-top)" stroke="#e2e8f0" stroke-width="1" />
+              <rect x="70" y="195" width="108" height="3" fill="#e2e8f0" />
+            </g>
+
+            <!-- 门状态 A：没人时向右平直敞开（拉丝金属合页 + 拨动 switch 门锁） -->
+            <g id="restroom-door-open" transform="translate(185, 43)" filter="url(#soft-shadow)">
+              <rect x="0" y="0" width="54" height="154.5" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+              <line x1="53" y1="0" x2="53" y2="154.5" stroke="#cbd5e1" stroke-width="1" />
+              <rect x="-1.5" y="20" width="3.5" height="9" rx="0.8" fill="#94a3b8" />
+              <rect x="-1.5" y="122" width="3.5" height="9" rx="0.8" fill="#94a3b8" />
+              <g transform="translate(41, 80)">
+                <circle cx="0" cy="0" r="4.5" fill="#cbd5e1" stroke="#94a3b8" stroke-width="0.8" />
+                <rect x="-3.2" y="-1.1" width="6.4" height="2.2" rx="1.1" fill="#64748b" />
+                <rect x="11" y="-2.5" width="2.5" height="5" rx="0.6" fill="#94a3b8" />
+              </g>
+            </g>
+
+            <!-- 门状态 B：有人时门完全闭合（侧视仅见干净的门板边缘） -->
+            <g id="restroom-door-closed" transform="translate(180, 43)" opacity="0">
+              <rect x="0" y="0" width="5.5" height="154.5" fill="#ffffff" stroke="#dbe2ec" stroke-width="0.9" />
+              <line x1="5.2" y1="0" x2="5.2" y2="154.5" stroke="#cbd5e1" stroke-width="0.8" />
+            </g>
+          </g>
+        </g>
+
+        <!-- 动态工位与角色分层 -->
+        <g id="desks-back-layer"></g>
+        <g id="agents-layer"></g>
+        <g id="chairs-front-layer"></g>
+        <!-- 休闲区前景遮挡层（双人沙发靠背） -->
+        <g id="leisure-front-layer">
+          <!-- 双人沙发前景靠背 -->
+          <g transform="translate(268, 473)" filter="url(#soft-shadow)">
+            <rect x="12" y="48" width="180" height="34" rx="10" fill="url(#chair-white)" stroke="#e5e9f0" />
+            <line x1="102" y1="52" x2="102" y2="78" stroke="#dfe5ee" stroke-width="1.5" />
+          </g>
+        </g>
+        <g id="overlay-layer"></g>
+      </svg>
+    </main>
+
+    <aside class="side-panel" id="side-panel">
+      <div class="metrics-row">
+        <div class="metric-card">
+          <div class="metric-label">今日消耗 Token</div>
+          <div class="metric-value" id="token-total">0</div>
+          <div class="metric-sub">多 Harness 汇总</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">工位 / 角色</div>
+          <div class="metric-value" id="active-count">4 / 6</div>
+          <div class="metric-sub" id="active-sub">点击椅子可配置</div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <span class="panel-section-title">实时 Agent 工位</span>
+        <button class="mini-add-btn" id="side-add-desk-btn">+ 新增办公桌</button>
+      </div>
+      <div class="agent-list" id="agent-list"></div>
+
+      <div class="panel-tip">
+        点击任意<b>办公桌后的椅子</b>配置或删除 Agent · 按 <kbd>H</kbd> 隐藏 UI
+      </div>
+    </aside>
+
+    <div class="demo-bar" id="demo-bar">
+      <button class="demo-btn primary" data-action="add-desk">+ 新增办公桌</button>
+      <button class="demo-btn active" data-action="toggle-live">真实连接：开</button>
+      <button class="demo-btn active" data-action="auto">自动演示：开</button>
+      <button class="demo-btn" data-action="work-all">全员开工</button>
+      <button class="demo-btn" data-action="slack-all">集体摸鱼</button>
+      <button class="demo-btn" data-action="fps">帧率：20 FPS</button>
+      <button class="demo-btn" data-action="wallpaper">纯净壁纸</button>
+    </div>
+
+    <button id="restore-ui-btn" class="restore-ui-btn" title="退出纯净壁纸模式 (H)">
+      退出壁纸预览
+    </button>
+
+    <!-- 点击椅子弹出的 Agent & 工位配置弹窗 -->
+    <div class="modal-backdrop" id="chair-modal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span class="modal-title" id="modal-title">工位 #1 · 配置 Agent</span>
+          <button class="modal-close" id="modal-close-btn">×</button>
+        </div>
+
+        <div class="form-field">
+          <label for="cfg-harness">所属 Harness</label>
+          <select id="cfg-harness">
+            <option value="antigravity">Antigravity</option>
+            <option value="codex">Codex</option>
+            <option value="deepseek">DeepSeek Harness</option>
+            <option value="claude">Claude Code</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="cfg-discovered">关联 Agent / 项目</label>
+          <select id="cfg-discovered"></select>
+        </div>
+
+        <div class="form-field">
+          <label for="cfg-name">显示名称</label>
+          <input id="cfg-name" type="text" placeholder="例如：Codex · RPG项目" maxlength="20" />
+        </div>
+
+        <div class="modal-actions">
+          <div class="modal-actions-left">
+            <button class="btn btn-danger" id="modal-delete-desk-btn">删除办公桌</button>
+            <button class="btn" id="modal-clear-agent-btn">清空角色</button>
+          </div>
+          <div class="modal-actions-right">
+            <button class="btn btn-primary" id="modal-save-btn">保存配置</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const ROW_YS = [185, 455, 725];
+      const DESK_START_X = 760;
+      const DESK_COL_STEP = 305;
+      const SCARF_COLORS = ["#ef4444", "#10b981", "#06b6d4", "#facc15", "#8b5cf6", "#f97316", "#ec4899", "#3b82f6"];
+
+      function el(tag, attrs = {}, parent = null) {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          node.setAttribute(k, v);
+        }
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      const ZONES = {
+        coffee: { x: 350, y: 245 },
+        gamingSlots: [
+          { x: 332, y: 506 },
+          { x: 408, y: 506 },
+        ],
+        restroom: { x: 370, y: 718 },
+      };
+
+      const STATE_META = {
+        working: { label: "编码中", pill: "working", bubbles: ["重构 auth.ts", "跑单测中...", "修复类型报错", "正在写代码"] },
+        thinking: { label: "思考中", pill: "thinking", bubbles: ["分析架构中...", "规划步骤中...", "检索上下文..."] },
+        sleeping: { label: "打盹中", pill: "", bubbles: ["zZZ"] },
+        chatting: { label: "闲聊中", pill: "chatting", bubbles: ["下班去干嘛", "这个 PR 帮我看下", "今天 Token 烧挺快", "去喝杯美式？"] },
+        coffee: { label: "喝咖啡", pill: "", bubbles: ["续一杯冰美式", "咖啡真香"] },
+        gaming: { label: "打游戏中", pill: "chatting", bubbles: ["这把必赢！", "来双排开黑", "哎呀掉坑里了", "通关啦！"] },
+        restroom: { label: "洗手间", pill: "", bubbles: ["带薪摸鱼中...", "刷会儿手机..."] },
+      };
+
+      const HARNESS_THEME = {
+        antigravity: "blue",
+        codex: "green",
+        deepseek: "teal",
+        claude: "blue",
+      };
+
+      // 动态办公桌与角色列表
+      let deskCount = 6;
+      let DESKS = [];
+      let AGENTS = [
+        createLocalAgent({ id: "antigravity", name: "Antigravity", harness: "antigravity", isDefault: true, deskId: 0, scarf: "#ef4444", screenTheme: "blue", matchMode: "default", state: "thinking" }),
+        createLocalAgent({ id: "codex", name: "Codex", harness: "codex", isDefault: true, deskId: 2, scarf: "#10b981", screenTheme: "green", matchMode: "default", state: "sleeping" }),
+        createLocalAgent({ id: "deepseek", name: "DeepSeek", harness: "deepseek", isDefault: true, deskId: 3, scarf: "#06b6d4", screenTheme: "teal", matchMode: "default", state: "sleeping" }),
+        createLocalAgent({ id: "claude", name: "Claude", harness: "claude", isDefault: true, deskId: 1, scarf: "#facc15", screenTheme: "blue", matchMode: "default", state: "sleeping" }),
+      ];
+
+      function computeDeskPos(id) {
+        const col = Math.floor(id / 3);
+        const row = id % 3;
+        return {
+          id,
+          x: DESK_START_X + col * DESK_COL_STEP,
+          y: ROW_YS[row],
+          executive: id === 0,
+          hasTower: id === 0,
+        };
+      }
+
+      function createLocalAgent(cfg) {
+        const pos = computeDeskPos(cfg.deskId || 0);
+        return {
+          id: cfg.id,
+          name: cfg.name || cfg.id,
+          harness: cfg.harness || "codex",
+          isDefault: Boolean(cfg.isDefault),
+          deskId: Number(cfg.deskId) || 0,
+          scarf: cfg.scarf || "#3b82f6",
+          screenTheme: cfg.screenTheme || HARNESS_THEME[cfg.harness] || "blue",
+          matchMode: cfg.matchMode || (cfg.isDefault ? "default" : "overflow"),
+          matchKeyword: cfg.matchKeyword || "",
+          state: cfg.state || "sleeping",
+          x: pos.x,
+          y: pos.y + 18,
+          targetX: pos.x,
+          targetY: pos.y + 18,
+          waypoints: [],
+          facing: "back",
+          bubble: cfg.bubble || "",
+          bubbleTimer: cfg.bubble ? 5.5 : 0,
+          phase: Math.random() * 6,
+          blinkTimer: 2 + Math.random() * 2,
+          isWalking: false,
+          pendingState: null,
+        };
+      }
+
+      // 运行参数
+      let targetFps = 20;
+      let autoDemo = true;
+      let isPausedByWE = false;
+      let isInWallpaperEngine = false;
+      let totalTokens = 0;
+      let lastFrameTime = 0;
+      let demoCooldown = 4.2;
+      let zzzParticles = [];
+      let offsetX = 0;
+      let offsetY = 0;
+      let wsUrl = "ws://127.0.0.1:4789";
+      let wsConnected = false;
+      let liveSyncEnabled = true;
+
+      const appEl = document.getElementById("app");
+      const officeSvg = document.getElementById("office-svg");
+      const desksBackLayer = document.getElementById("desks-back-layer");
+      const agentsLayer = document.getElementById("agents-layer");
+      const chairsFrontLayer = document.getElementById("chairs-front-layer");
+      const overlayLayer = document.getElementById("overlay-layer");
+      const agentListEl = document.getElementById("agent-list");
+      const tokenTotalEl = document.getElementById("token-total");
+      const activeCountEl = document.getElementById("active-count");
+      const activeSubEl = document.getElementById("active-sub");
+      const fpsBadgeEl = document.getElementById("fps-badge");
+      const connDotEl = document.getElementById("conn-dot");
+      const connTagEl = document.getElementById("conn-tag");
+      const coffeeSteamEl = document.getElementById("coffee-steam");
+      const coffeeMachineBtnEl = document.getElementById("coffee-machine-btn");
+      const coffeeLedEl = document.getElementById("coffee-led");
+      const coffeeCupSlots = Array.from(document.querySelectorAll(".coffee-cup-slot"));
+      let coffeeCount = 0; // 初始桌面上没有咖啡，最多 8 杯
+      let coffeeBrewUntil = 0;
+
+      function renderCoffeeCups() {
+        coffeeCupSlots.forEach((node, idx) => {
+          node.setAttribute("opacity", idx < coffeeCount ? "1" : "0");
+        });
+      }
+
+      function brewOneCoffee() {
+        if (coffeeCount >= 8) {
+          coffeeBrewUntil = performance.now() + 600;
+          return;
+        }
+        coffeeCount += 1;
+        renderCoffeeCups();
+        coffeeBrewUntil = performance.now() + 1400;
+      }
+      const tvContentEl = document.getElementById("tv-content");
+      const tvGifImgEl = document.getElementById("tv-gif-img");
+      const tvPowerLedEl = document.getElementById("tv-power-led");
+      const consoleLedEl = document.getElementById("console-led");
+      const tablePad1El = document.getElementById("table-pad-1");
+      const tablePad2El = document.getElementById("table-pad-2");
+      const restroomSidePanelEl = document.getElementById("restroom-side-panel");
+      const restroomDoorOpenEl = document.getElementById("restroom-door-open");
+      const restroomDoorClosedEl = document.getElementById("restroom-door-closed");
+      const restroomFeetEl = document.getElementById("restroom-feet");
+      // 默认内置 3 款真实 3A 游戏实机 GIF（离线/Wallpaper Engine 也可直接播放）
+      let tvGameGifs = [
+        "assets/tv-games/wukong-combat.gif",
+        "assets/tv-games/sekiro.gif",
+        "assets/tv-games/rdr2.gif",
+      ];
+      let tvGifIdx = -1;
+      let tvWasGaming = false;
+
+      // 弹窗 DOM
+      const chairModal = document.getElementById("chair-modal");
+      const modalTitle = document.getElementById("modal-title");
+      const cfgName = document.getElementById("cfg-name");
+      const cfgHarness = document.getElementById("cfg-harness");
+      const cfgDiscovered = document.getElementById("cfg-discovered");
+      const modalClearAgentBtn = document.getElementById("modal-clear-agent-btn");
+      const modalDeleteDeskBtn = document.getElementById("modal-delete-desk-btn");
+      let editingDeskId = null;
+      let selectedScarf = SCARF_COLORS[0];
+      let selectedMatchMode = "default";
+      let selectedMatchKeyword = "";
+      let discoveredCache = { antigravity: [], codex: [], deepseek: [], claude: [] };
+
+      let deskRefs = [];
+      let agentRefs = {};
+
+      function applyStageTransform() {
+        officeSvg.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+      }
+
+      // 核心：根据办公桌列数自动扩展 SVG viewBox，实现超出宽度时整体正比例缩小！
+      function updateResponsiveViewBox() {
+        const cols = Math.max(2, Math.ceil(deskCount / 3));
+        const rightMostX = DESK_START_X + (cols - 1) * DESK_COL_STEP + 240;
+        const vbWidth = Math.max(1480, rightMostX + 120);
+        officeSvg.setAttribute("viewBox", `120 0 ${vbWidth - 120} 900`);
+      }
+
+      function rebuildDesks() {
+        desksBackLayer.innerHTML = "";
+        chairsFrontLayer.innerHTML = "";
+        deskRefs = [];
+        DESKS = [];
+
+        for (let i = 0; i < deskCount; i++) {
+          const desk = computeDeskPos(i);
+          DESKS.push(desk);
+
+          const g = el("g", { transform: `translate(${desk.x}, ${desk.y})` }, desksBackLayer);
+          const deskBody = el("g", { filter: "url(#desk-shadow)" }, g);
+
+          el("line", { x1: -98, y1: 12, x2: -108, y2: 68, stroke: "#dfe5ee", "stroke-width": 7, "stroke-linecap": "round" }, deskBody);
+          el("line", { x1: 98, y1: 12, x2: 108, y2: 68, stroke: "#dfe5ee", "stroke-width": 7, "stroke-linecap": "round" }, deskBody);
+          el("line", { x1: -88, y1: -10, x2: -94, y2: 38, stroke: "#e9eef5", "stroke-width": 6, "stroke-linecap": "round" }, deskBody);
+          el("line", { x1: 88, y1: -10, x2: 94, y2: 38, stroke: "#e9eef5", "stroke-width": 6, "stroke-linecap": "round" }, deskBody);
+
+          el("rect", { x: -116, y: -26, width: 232, height: 42, rx: 5, fill: "url(#desk-top)" }, deskBody);
+          el("rect", { x: -116, y: 12, width: 232, height: 8, rx: 2, fill: "url(#desk-edge)" }, deskBody);
+
+          if (desk.hasTower) {
+            const tower = el("g", { transform: "translate(58, -56)" }, g);
+            el("rect", { x: 0, y: 0, width: 26, height: 50, rx: 3, fill: "#ffffff", stroke: "#e2e8f0" }, tower);
+            el("rect", { x: 6, y: 8, width: 14, height: 3, rx: 1, fill: "#cbd5e1" }, tower);
+            el("circle", { cx: 13, cy: 38, r: 2, fill: "#60a5fa" }, tower);
+          }
+
+          const monitor = el("g", { transform: "translate(0, -48)" }, g);
+          el("rect", { x: -8, y: 26, width: 16, height: 14, rx: 2, fill: "#cbd5e1" }, monitor);
+          el("ellipse", { cx: 0, cy: 40, rx: 22, ry: 4.5, fill: "#e2e8f0" }, monitor);
+          el("rect", { x: -46, y: -22, width: 92, height: 52, rx: 4, fill: "#1f2937" }, monitor);
+          const screenRect = el("rect", { x: -43, y: -19, width: 86, height: 46, rx: 2, fill: "url(#screen-off)" }, monitor);
+
+          const codeLines = el("g", { opacity: 0 }, monitor);
+          el("rect", { x: -34, y: -11, width: 32, height: 3.5, rx: 1.5, fill: "rgba(255,255,255,0.85)" }, codeLines);
+          el("rect", { x: -34, y: -3, width: 52, height: 3.5, rx: 1.5, fill: "rgba(255,255,255,0.65)" }, codeLines);
+          el("rect", { x: -24, y: 5, width: 42, height: 3.5, rx: 1.5, fill: "rgba(255,255,255,0.75)" }, codeLines);
+          el("rect", { x: -34, y: 13, width: 26, height: 3.5, rx: 1.5, fill: "rgba(255,255,255,0.5)" }, codeLines);
+
+          const labelText = el("text", {
+            x: 0,
+            y: -78,
+            "text-anchor": "middle",
+            "font-size": "12",
+            "font-weight": "600",
+            fill: "#475569",
+          }, g);
+
+          // 前景可点击椅子：点击椅子打开 Agent 配置弹窗！
+          const chairG = el("g", { class: "chair-node", transform: `translate(${desk.x}, ${desk.y + 58})`, filter: "url(#soft-shadow)" }, chairsFrontLayer);
+          const titleNode = el("title", {}, chairG);
+          titleNode.textContent = `工位 #${i + 1}：点击椅子配置 Agent 或删除办公桌`;
+          chairG.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openChairModal(desk.id);
+          });
+
+          // 悬停高亮框（提示可点击配置）
+          el("rect", {
+            class: "chair-hit-ring",
+            x: -48,
+            y: -34,
+            width: 96,
+            height: 98,
+            rx: 16,
+            fill: "rgba(59, 130, 246, 0.06)",
+            stroke: "#3b82f6",
+            "stroke-width": "2",
+            "stroke-dasharray": "5 4",
+          }, chairG);
+
+          if (desk.executive) {
+            el("line", { x1: 0, y1: 30, x2: -28, y2: 56, stroke: "#475569", "stroke-width": 4.5, "stroke-linecap": "round" }, chairG);
+            el("line", { x1: 0, y1: 30, x2: 28, y2: 56, stroke: "#475569", "stroke-width": 4.5, "stroke-linecap": "round" }, chairG);
+            el("line", { x1: 0, y1: 30, x2: 0, y2: 60, stroke: "#334155", "stroke-width": 4.5, "stroke-linecap": "round" }, chairG);
+            el("circle", { cx: -28, cy: 56, r: 4, fill: "#1e293b" }, chairG);
+            el("circle", { cx: 28, cy: 56, r: 4, fill: "#1e293b" }, chairG);
+            el("circle", { cx: 0, cy: 60, r: 4, fill: "#1e293b" }, chairG);
+            el("rect", { x: -46, y: -12, width: 9, height: 30, rx: 4, fill: "#374151" }, chairG);
+            el("rect", { x: 37, y: -12, width: 9, height: 30, rx: 4, fill: "#374151" }, chairG);
+            el("rect", { x: -38, y: -28, width: 76, height: 64, rx: 14, fill: "url(#chair-dark)" }, chairG);
+            el("rect", { x: -32, y: -22, width: 64, height: 48, rx: 10, fill: "#4b5563" }, chairG);
+          } else {
+            el("line", { x1: 0, y1: 26, x2: -24, y2: 52, stroke: "#e2e8f0", "stroke-width": 5, "stroke-linecap": "round" }, chairG);
+            el("line", { x1: 0, y1: 26, x2: 24, y2: 52, stroke: "#e2e8f0", "stroke-width": 5, "stroke-linecap": "round" }, chairG);
+            el("line", { x1: 0, y1: 26, x2: 0, y2: 55, stroke: "#cbd5e1", "stroke-width": 5, "stroke-linecap": "round" }, chairG);
+            el("path", {
+              d: "M-32 -22 L32 -22 Q36 -22 36 -16 L40 24 Q40 32 32 32 L-32 32 Q-40 32 -40 24 L-36 -16 Q-36 -22 -32 -22 Z",
+              fill: "url(#chair-white)",
+            }, chairG);
+          }
+
+          deskRefs.push({ desk, screenRect, codeLines, labelText, chairG });
+        }
+
+        updateResponsiveViewBox();
+      }
+
+      function createAgentSvg(agent) {
+        const root = el("g", { class: "agent-node", transform: `translate(${agent.x}, ${agent.y})` }, agentsLayer);
+        root.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openChairModal(agent.deskId);
+        });
+
+        const shadow = el("ellipse", { cx: 0, cy: 49, rx: 32, ry: 7.5, fill: "rgba(15,23,42,0.11)" }, root);
+        const bodyGroup = el("g", { filter: "url(#char-shadow)" }, root);
+
+        // 细线条小短腿（两条纯黑小细线，无脚掌）
+        const legL = el("line", { x1: -10, y1: 35, x2: -10, y2: 48, stroke: "#1f1926", "stroke-width": 3.5, "stroke-linecap": "round" }, bodyGroup);
+        const legR = el("line", { x1: 10, y1: 35, x2: 10, y2: 48, stroke: "#1f1926", "stroke-width": 3.5, "stroke-linecap": "round" }, bodyGroup);
+
+        // 一体成型顺滑水滴茄子轮廓（肚子适中饱满，不显臃肿）
+        el("path", {
+          d: "M0 -49 C14 -49 33 3 31 25 C29 38 18 40 0 40 C-18 40 -29 38 -31 25 C-33 3 -14 -49 0 -49 Z",
+          fill: "#685280",
+        }, bodyGroup);
+
+        // 细线条小短手
+        const armL = el("path", { d: "M-27 4 Q-35 12 -29 22", stroke: "#1f1926", "stroke-width": 3.2, "stroke-linecap": "round", fill: "none" }, bodyGroup);
+        const armR = el("path", { d: "M27 4 Q35 12 29 22", stroke: "#1f1926", "stroke-width": 3.2, "stroke-linecap": "round", fill: "none" }, bodyGroup);
+
+        // 茄蒂与五官组（无独立头轮廓，直接贴合在一体胖茄身上）
+        const headGroup = el("g", { transform: "translate(0, -24)" }, bodyGroup);
+
+        // 橄榄绿茄蒂把儿与厚实花萼
+        el("path", {
+          d: "M0 -24 Q-1 -36 3 -41",
+          stroke: "#5c7c32",
+          "stroke-width": "6",
+          "stroke-linecap": "round",
+          fill: "none",
+        }, headGroup);
+        el("path", {
+          d: "M-15 -15 Q-11 -27 0 -27 Q11 -27 15 -15 L9 -18 L4 -12 L0 -18 L-4 -12 L-9 -18 Z",
+          fill: "#678939",
+        }, headGroup);
+
+        // Jellycat 豆豆眼 + 微笑小嘴
+        const eyesGroup = el("g", {}, headGroup);
+        const pupilL = el("circle", { cx: -7, cy: -5, r: 2.3, fill: "#1f1926" }, eyesGroup);
+        const pupilR = el("circle", { cx: 9, cy: -5, r: 2.3, fill: "#1f1926" }, eyesGroup);
+        el("path", { d: "M-4 3 Q1 7.5 6 3", stroke: "#1f1926", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, eyesGroup);
+
+        // 闭眼打盹弧线
+        const sleepEyes = el("g", { opacity: 0 }, headGroup);
+        el("path", { d: "M-10 -5 Q-7 -2.5 -4 -5", stroke: "#1f1926", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, sleepEyes);
+        el("path", { d: "M6 -5 Q9 -2.5 12 -5", stroke: "#1f1926", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }, sleepEyes);
+        el("path", { d: "M-3 3 Q1 5.5 5 3", stroke: "#1f1926", "stroke-width": 1.6, fill: "none", "stroke-linecap": "round" }, sleepEyes);
+
+        const cupProp = el("g", { transform: "translate(30, 8)", opacity: 0 }, bodyGroup);
+        el("path", { d: "M-7 0 L-5.2 11.5 Q0 14 5.2 11.5 L7 0 Z", fill: "#c26d43" }, cupProp);
+        el("ellipse", { cx: 0, cy: 0, rx: 7, ry: 3.5, fill: "#6b3e26" }, cupProp);
+
+        const bubbleGroup = el("g", { opacity: 0, filter: "url(#bubble-shadow)" }, overlayLayer);
+        const bubbleRect = el("rect", { x: -56, y: -102, width: 112, height: 28, rx: 10, fill: "#ffffff", stroke: "rgba(15,23,42,0.08)" }, bubbleGroup);
+        el("path", { d: "M-5 -74 L0 -67 L5 -74 Z", fill: "#ffffff" }, bubbleGroup);
+        const bubbleText = el("text", { x: 0, y: -84, "text-anchor": "middle", "font-size": "12", "font-weight": "500", fill: "#1f2937" }, bubbleGroup);
+
+        agentRefs[agent.id] = {
+          root, shadow, bodyGroup, headGroup, legL, legR, armL, armR,
+          eyesGroup, pupilL, pupilR, sleepEyes,
+          cupProp, bubbleGroup, bubbleRect, bubbleText,
+        };
+      }
+
+      function removeAgentSvg(id) {
+        const ref = agentRefs[id];
+        if (!ref) return;
+        ref.root.remove();
+        ref.bubbleGroup.remove();
+        delete agentRefs[id];
+      }
+
+      function syncAgentDom() {
+        const activeIds = new Set(AGENTS.map((a) => a.id));
+        for (const id of Object.keys(agentRefs)) {
+          if (!activeIds.has(id)) removeAgentSvg(id);
+        }
+        AGENTS.forEach((a) => {
+          if (!agentRefs[a.id]) {
+            createAgentSvg(a);
+          }
+        });
+      }
+
+      // ==================== 椅子配置弹窗与增删办公桌 ====================
+      async function fetchDiscoveredAgents() {
+        try {
+          const res = await fetch(`${getHttpBase()}/api/discover?t=${Date.now()}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.harnesses) discoveredCache = data.harnesses;
+          }
+        } catch {}
+      }
+
+      function populateDiscoveredSelect(harness, currentMode = null, currentKw = "") {
+        const list = discoveredCache[harness] || [{ label: "默认", name: harness, matchMode: "default", matchKeyword: "" }];
+        cfgDiscovered.innerHTML = "";
+
+        list.forEach((item, idx) => {
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          opt.textContent = item.label;
+          cfgDiscovered.appendChild(opt);
+        });
+
+        if (currentMode) {
+          const matchIdx = list.findIndex(
+            (x) => x.matchMode === currentMode && String(x.matchKeyword || "").toLowerCase() === String(currentKw || "").toLowerCase()
+          );
+          cfgDiscovered.value = String(matchIdx >= 0 ? matchIdx : 0);
+          applyDiscoveredSelection(false);
+        } else {
+          cfgDiscovered.value = list.length > 1 ? "1" : "0";
+          applyDiscoveredSelection(true);
+        }
+      }
+
+      function applyDiscoveredSelection(autoFillName = true) {
+        const harness = cfgHarness.value;
+        const list = discoveredCache[harness] || [{ label: "默认", name: harness, matchMode: "default", matchKeyword: "" }];
+        const item = list[Number(cfgDiscovered.value)] || list[0];
+        if (item) {
+          selectedMatchMode = item.matchMode || "default";
+          selectedMatchKeyword = item.matchKeyword || "";
+          if (autoFillName) cfgName.value = item.name;
+        }
+      }
+
+      async function openChairModal(deskId) {
+        editingDeskId = deskId;
+        await fetchDiscoveredAgents();
+        const existing = AGENTS.find((a) => a.deskId === deskId);
+
+        modalTitle.textContent = existing ? `工位 #${deskId + 1} · 编辑 Agent` : `工位 #${deskId + 1} · 新增 Agent`;
+        cfgHarness.value = existing ? existing.harness : "codex";
+        selectedScarf = existing ? existing.scarf : SCARF_COLORS[deskId % SCARF_COLORS.length];
+
+        if (existing) {
+          cfgName.value = existing.name;
+          populateDiscoveredSelect(existing.harness, existing.matchMode || "default", existing.matchKeyword || "");
+        } else {
+          populateDiscoveredSelect(cfgHarness.value, null, "");
+        }
+
+        modalClearAgentBtn.style.display = existing ? "inline-block" : "none";
+        modalDeleteDeskBtn.disabled = deskCount <= 6;
+        modalDeleteDeskBtn.style.opacity = deskCount <= 6 ? "0.4" : "1";
+        modalDeleteDeskBtn.title = deskCount <= 6 ? "至少保留 6 个办公桌" : "删除当前办公桌";
+
+        chairModal.classList.add("open");
+      }
+
+      function closeChairModal() {
+        chairModal.classList.remove("open");
+        editingDeskId = null;
+      }
+
+      async function persistLayoutToBridge() {
+        const payload = {
+          deskCount,
+          agents: AGENTS.map((a) => ({
+            id: a.id,
+            name: a.name,
+            harness: a.harness,
+            isDefault: a.matchMode === "default",
+            deskId: a.deskId,
+            scarf: a.scarf,
+            screenTheme: HARNESS_THEME[a.harness] || "blue",
+            matchMode: a.matchMode,
+            matchKeyword: a.matchKeyword,
+          })),
+        };
+        try {
+          await fetch(`${getHttpBase()}/api/layout`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+        } catch {}
+      }
+
+      function addDesk() {
+        if (deskCount >= 24) return;
+        deskCount += 1;
+        rebuildDesks();
+        renderSidePanel();
+        persistLayoutToBridge();
+      }
+
+      function deleteDesk(deskId) {
+        if (deskCount <= 6) return;
+        // 移除该办公桌上的角色，并将编号更大的办公桌角色顺移 -1
+        AGENTS = AGENTS.filter((a) => a.deskId !== deskId);
+        AGENTS.forEach((a) => {
+          if (a.deskId > deskId) {
+            a.deskId -= 1;
+            const p = computeDeskPos(a.deskId);
+            if (!a.isWalking && (a.state === "working" || a.state === "thinking" || a.state === "sleeping")) {
+              a.x = p.x;
+              a.y = p.y + 18;
+              a.targetX = p.x;
+              a.targetY = p.y + 18;
+            }
+          }
+        });
+        deskCount -= 1;
+        rebuildDesks();
+        syncAgentDom();
+        renderSidePanel();
+        closeChairModal();
+        persistLayoutToBridge();
+      }
+
+      function saveChairConfig() {
+        if (editingDeskId === null) return;
+        const name = cfgName.value.trim() || `Agent #${editingDeskId + 1}`;
+        const harness = cfgHarness.value;
+        const matchMode = selectedMatchMode;
+        const matchKeyword = selectedMatchKeyword;
+        const scarf = selectedScarf;
+
+        let agent = AGENTS.find((a) => a.deskId === editingDeskId);
+        if (agent) {
+          agent.name = name;
+          agent.harness = harness;
+          agent.isDefault = matchMode === "default";
+          agent.matchMode = matchMode;
+          agent.matchKeyword = matchKeyword;
+          agent.scarf = scarf;
+          agent.screenTheme = HARNESS_THEME[harness] || "blue";
+        } else {
+          agent = createLocalAgent({
+            id: `${harness}-${Date.now().toString(36)}`,
+            name,
+            harness,
+            isDefault: matchMode === "default",
+            deskId: editingDeskId,
+            scarf,
+            screenTheme: HARNESS_THEME[harness] || "blue",
+            matchMode,
+            matchKeyword,
+            state: "sleeping",
+          });
+          AGENTS.push(agent);
+        }
+
+        syncAgentDom();
+        renderSidePanel();
+        closeChairModal();
+        persistLayoutToBridge();
+      }
+
+      function clearAgentOnChair() {
+        if (editingDeskId === null) return;
+        AGENTS = AGENTS.filter((a) => a.deskId !== editingDeskId);
+        syncAgentDom();
+        renderSidePanel();
+        closeChairModal();
+        persistLayoutToBridge();
+      }
+
+      // ==================== 状态调度与渲染 ====================
+      const CORRIDOR_X = 585;
+
+      function buildCorridorPath(fromX, fromY, toX, toY) {
+        const fromInLeisure = fromX < 555;
+        const toInLeisure = toX < 555;
+
+        // 同在一个区域内且 Y 距离很近（如工位微调或同房间换座），直接走
+        if (Math.abs(fromY - toY) < 40 && !fromInLeisure && !toInLeisure) {
+          return [{ x: toX, y: toY }];
+        }
+        // 在同一个休闲区格子里，直接走
+        if (fromInLeisure && toInLeisure && Math.abs(fromY - toY) < 80) {
+          return [{ x: toX, y: toY }];
+        }
+
+        const pts = [];
+        // 1. 如果起点在休闲区房间里，先横向走到主走廊 x=585，避免斜穿电视/橱柜
+        if (fromInLeisure) {
+          pts.push({ x: CORRIDOR_X, y: fromY });
+        } else if (Math.abs(fromY - toY) > 60 || toInLeisure) {
+          // 在工位区跨行/进休闲区，先走到主走廊 x=585（或近侧过道）
+          const aisleX = toInLeisure ? CORRIDOR_X : Math.min(fromX, toX) - 135;
+          const safeAisleX = Math.max(CORRIDOR_X, aisleX);
+          if (Math.abs(fromX - safeAisleX) > 20) {
+            pts.push({ x: safeAisleX, y: fromY });
+          }
+          pts.push({ x: safeAisleX, y: toY });
+          pts.push({ x: toX, y: toY });
+          return pts;
+        }
+
+        // 2. 沿主走廊垂直移动到目标行，再横向进入目标位置
+        if (toInLeisure) {
+          pts.push({ x: CORRIDOR_X, y: toY });
+        }
+        pts.push({ x: toX, y: toY });
+        return pts;
+      }
+
+      function sendAgentTo(agent, nextState, customBubble = null) {
+        if (nextState === "treadmill") nextState = "gaming";
+        // 没有咖啡时，小人不会进入茶水间喝咖啡区域
+        if (nextState === "coffee" && coffeeCount <= 0) {
+          nextState = "sleeping";
+        }
+        agent.pendingState = nextState;
+        const desk = DESKS[agent.deskId] || computeDeskPos(agent.deskId);
+        let destX = agent.x;
+        let destY = agent.y;
+
+        if (nextState === "working" || nextState === "thinking" || nextState === "sleeping") {
+          destX = desk.x;
+          destY = desk.y + 18;
+        } else if (nextState === "coffee") {
+          destX = ZONES.coffee.x + (Math.random() * 40 - 20);
+          destY = ZONES.coffee.y;
+        } else if (nextState === "gaming") {
+          // 双人沙发：优先分配没人坐的座位（左座/右座）
+          const leftTaken = AGENTS.some(
+            (a) => a !== agent && (a.pendingState === "gaming" || a.state === "gaming") && Math.abs(a.targetX - ZONES.gamingSlots[0].x) < 25
+          );
+          const slot = leftTaken ? ZONES.gamingSlots[1] : ZONES.gamingSlots[0];
+          destX = slot.x;
+          destY = slot.y;
+        } else if (nextState === "restroom") {
+          destX = ZONES.restroom.x;
+          destY = ZONES.restroom.y;
+        } else if (nextState === "chatting") {
+          const peer = AGENTS.find((a) => a.id !== agent.id && (a.state === "working" || a.state === "thinking" || a.state === "chatting"));
+          if (peer) {
+            const peerDesk = DESKS[peer.deskId] || computeDeskPos(peer.deskId);
+            destX = peerDesk.x - 100;
+            destY = peerDesk.y + 42;
+            peer.state = "chatting";
+            peer.facing = "left";
+            peer.bubble = "走啊，楼下吃面？";
+            peer.bubbleTimer = 5;
+          } else {
+            destX = desk.x - 90;
+            destY = desk.y + 42;
+          }
+        }
+
+        agent.targetX = destX;
+        agent.targetY = destY;
+        const dist = Math.hypot(destX - agent.x, destY - agent.y);
+        if (dist > 6) {
+          agent.waypoints = buildCorridorPath(agent.x, agent.y, destX, destY);
+          agent.isWalking = true;
+          agent.bubble = "";
+          agent.bubbleTimer = 0;
+        } else {
+          agent.waypoints = [];
+          arriveAtState(agent, nextState, customBubble);
+        }
+      }
+
+      function arriveAtState(agent, state, customBubble = null) {
+        // 如果走到半路最后一杯咖啡被别人喝掉了，立刻回工位休息，不喝空气
+        if (state === "coffee" && coffeeCount <= 0) {
+          sendAgentTo(agent, "sleeping");
+          return;
+        }
+        if (state === "coffee" && coffeeCount > 0) {
+          coffeeCount -= 1;
+          renderCoffeeCups();
+        }
+
+        agent.isWalking = false;
+        agent.state = state;
+        agent.pendingState = null;
+
+        if (state === "working" || state === "thinking" || state === "sleeping" || state === "gaming") {
+          agent.facing = "back";
+        } else if (state === "chatting") {
+          agent.facing = "right";
+        } else {
+          agent.facing = "front";
+        }
+
+        const pool = STATE_META[state]?.bubbles || [];
+        if (state === "sleeping") {
+          agent.bubble = "";
+          agent.bubbleTimer = 0;
+        } else {
+          agent.bubble = customBubble || pool[Math.floor(Math.random() * pool.length)] || "";
+          agent.bubbleTimer = 5.5;
+        }
+        renderSidePanel();
+      }
+
+      function renderSidePanel() {
+        agentListEl.innerHTML = "";
+        let workingCount = 0;
+
+        AGENTS.forEach((agent) => {
+          if (agent.state === "working" || agent.state === "thinking") workingCount++;
+          const meta = STATE_META[agent.state] || { label: agent.state, pill: "" };
+          const ruleLabel =
+            agent.matchMode === "cwd" && agent.matchKeyword
+              ? `目录:${agent.matchKeyword}`
+              : agent.matchMode === "subagent"
+              ? "子Agent"
+              : agent.matchMode === "overflow"
+              ? "并发分流"
+              : "默认";
+
+          const row = document.createElement("div");
+          row.className = "agent-row";
+          row.innerHTML = `
+            <span class="scarf-dot" style="background:${agent.scarf}"></span>
+            <div class="agent-info">
+              <div class="agent-name">
+                <span>${agent.name}</span>
+                <span class="agent-state-pill ${meta.pill}">${agent.isWalking ? "移动中" : meta.label}</span>
+              </div>
+              <div class="agent-detail">工位#${agent.deskId + 1} · ${ruleLabel} · ${agent.bubble || (agent.state === "sleeping" ? "打盹中" : "待命")}</div>
+            </div>
+          `;
+          row.addEventListener("click", () => openChairModal(agent.deskId));
+          agentListEl.appendChild(row);
+        });
+
+        activeCountEl.textContent = `${AGENTS.length} / ${deskCount}`;
+        activeSubEl.textContent = `${workingCount} 工作中 · 点击椅子配置`;
+      }
+
+      function updateDeskMonitors(t) {
+        deskRefs.forEach(({ desk, screenRect, codeLines, labelText }) => {
+          const owner = AGENTS.find((a) => a.deskId === desk.id);
+          labelText.textContent = owner ? owner.name : `空工位 #${desk.id + 1}`;
+          labelText.setAttribute("fill", owner ? "#475569" : "#94a3b8");
+
+          const isSeatedAndActive =
+            owner &&
+            !owner.isWalking &&
+            Math.hypot(owner.x - desk.x, owner.y - (desk.y + 18)) < 12 &&
+            (owner.state === "working" || owner.state === "thinking");
+
+          if (isSeatedAndActive) {
+            const theme = owner.screenTheme || "blue";
+            screenRect.setAttribute("fill", `url(#screen-${theme})`);
+            screenRect.setAttribute("filter", `url(#screen-glow-${theme})`);
+            codeLines.setAttribute("opacity", owner.state === "working" ? (0.75 + 0.25 * Math.sin(t * 7)) : 0.45);
+          } else {
+            screenRect.setAttribute("fill", "url(#screen-off)");
+            screenRect.removeAttribute("filter");
+            codeLines.setAttribute("opacity", 0);
+          }
+        });
+      }
+
+      function spawnZZZ(x, y) {
+        const node = el("text", { x, y, "font-size": "13", "font-weight": "700", fill: "#94a3b8", "font-family": "sans-serif" }, overlayLayer);
+        node.textContent = Math.random() > 0.4 ? "z" : "Z";
+        zzzParticles.push({ node, x, y, life: 0, maxLife: 2.2 });
+      }
+
+      function step(now) {
+        requestAnimationFrame(step);
+        if (document.hidden || isPausedByWE) return;
+
+        const minInterval = 1000 / targetFps;
+        if (now - lastFrameTime < minInterval) return;
+        const dt = Math.min((now - lastFrameTime) / 1000, 0.12);
+        lastFrameTime = now;
+        const t = now / 1000;
+
+        if (autoDemo && !wsConnected && AGENTS.length > 0) {
+          demoCooldown -= dt;
+          if (demoCooldown <= 0) {
+            demoCooldown = 4.5 + Math.random() * 3.5;
+            const candidate = AGENTS[Math.floor(Math.random() * AGENTS.length)];
+            const states = ["working", "thinking", "sleeping", "coffee", "gaming", "restroom", "chatting"];
+            const gamingCount = AGENTS.filter((a) => a !== candidate && (a.pendingState || a.state) === "gaming").length;
+            const restroomTaken = AGENTS.some((a) => a !== candidate && (a.pendingState || a.state) === "restroom");
+            const available = states.filter(
+              (s) =>
+                !(s === "coffee" && coffeeCount <= 0) &&
+                !(s === "gaming" && gamingCount >= 2) &&
+                !(s === "restroom" && restroomTaken)
+            );
+            const next = available[Math.floor(Math.random() * available.length)];
+            sendAgentTo(candidate, next);
+          }
+        }
+
+        let someoneWorking = false;
+        let someoneCoffee = false;
+        let gamingActiveCount = 0;
+        let someoneRestroom = false;
+
+        AGENTS.forEach((agent) => {
+          const ref = agentRefs[agent.id];
+          if (!ref) return;
+          agent.phase += dt;
+
+          if (agent.state === "working" || agent.state === "thinking") someoneWorking = true;
+          if (agent.state === "coffee" && !agent.isWalking) someoneCoffee = true;
+          if (agent.state === "gaming" && !agent.isWalking) gamingActiveCount += 1;
+          if (agent.state === "restroom" && !agent.isWalking) someoneRestroom = true;
+
+          if (agent.isWalking) {
+            const wp = agent.waypoints && agent.waypoints.length > 0 ? agent.waypoints[0] : { x: agent.targetX, y: agent.targetY };
+            const dx = wp.x - agent.x;
+            const dy = wp.y - agent.y;
+            const dist = Math.hypot(dx, dy);
+            const speed = 175;
+            if (dist <= speed * dt + 2) {
+              agent.x = wp.x;
+              agent.y = wp.y;
+              if (agent.waypoints && agent.waypoints.length > 1) {
+                agent.waypoints.shift();
+              } else {
+                agent.waypoints = [];
+                arriveAtState(agent, agent.pendingState || agent.state);
+              }
+            } else {
+              agent.x += (dx / dist) * speed * dt;
+              agent.y += (dy / dist) * speed * dt;
+              if (Math.abs(dx) > 1) agent.facing = dx >= 0 ? "right" : "left";
+            }
+          }
+
+          // 进洗手间隔间关门后隐藏本体（由隔间磨砂门剪影和门顶冒泡表达，绝不穿模）
+          const insideRestroom = !agent.isWalking && agent.state === "restroom";
+          ref.root.setAttribute("opacity", insideRestroom ? "0" : "1");
+          ref.root.setAttribute("transform", `translate(${agent.x.toFixed(1)}, ${agent.y.toFixed(1)})`);
+
+          let bobY = 0, tilt = 0, headOffsetY = -24, legSwing = 0;
+          if (agent.isWalking) {
+            bobY = -Math.abs(Math.sin(t * 11 + agent.phase)) * 6;
+            tilt = Math.sin(t * 11 + agent.phase) * 5;
+            legSwing = Math.sin(t * 11 + agent.phase) * 5;
+          } else if (agent.state === "working") {
+            bobY = Math.sin(t * 10 + agent.phase) * 1.6;
+            tilt = Math.sin(t * 5 + agent.phase) * 1.5;
+          } else if (agent.state === "thinking") {
+            bobY = Math.sin(t * 2.4 + agent.phase) * 1.5;
+            tilt = Math.sin(t * 1.5 + agent.phase) * 3;
+          } else if (agent.state === "sleeping") {
+            bobY = Math.sin(t * 1.8 + agent.phase) * 1.8;
+            headOffsetY = -20;
+            tilt = -10;
+            if (Math.random() < dt * 1.1) spawnZZZ(agent.x + 26, agent.y - 42);
+          } else if (agent.state === "gaming") {
+            bobY = Math.sin(t * 12 + agent.phase) * 2.4;
+            tilt = Math.sin(t * 6 + agent.phase) * 4.5;
+          } else {
+            bobY = Math.sin(t * 3 + agent.phase) * 1.5;
+          }
+
+          ref.bodyGroup.setAttribute("transform", `translate(0, ${bobY.toFixed(1)}) rotate(${tilt.toFixed(1)})`);
+          ref.headGroup.setAttribute("transform", `translate(0, ${headOffsetY.toFixed(1)})`);
+
+          const isSeated = !agent.isWalking && (agent.state === "working" || agent.state === "thinking" || agent.state === "sleeping" || agent.state === "gaming" || agent.state === "restroom");
+          ref.legL.setAttribute("opacity", isSeated ? 0 : 1);
+          ref.legR.setAttribute("opacity", isSeated ? 0 : 1);
+          ref.legL.setAttribute("transform", `translate(0, ${legSwing.toFixed(1)})`);
+          ref.legR.setAttribute("transform", `translate(0, ${(-legSwing).toFixed(1)})`);
+
+          if (!agent.isWalking && (agent.state === "working" || agent.state === "gaming")) {
+            const tapL = Math.sin(t * 18 + agent.phase) * 4;
+            const tapR = Math.cos(t * 18 + agent.phase) * 4;
+            ref.armL.setAttribute("d", `M-27 4 Q-33 ${-4 + tapL} -20 ${-8 + tapL}`);
+            ref.armR.setAttribute("d", `M27 4 Q33 ${-4 + tapR} 20 ${-8 + tapR}`);
+          } else if (!agent.isWalking && agent.state === "thinking") {
+            ref.armL.setAttribute("d", "M-27 4 Q-35 -14 -17 -22");
+            ref.armR.setAttribute("d", "M27 4 Q35 12 29 22");
+          } else {
+            ref.armL.setAttribute("d", "M-27 4 Q-35 12 -29 22");
+            ref.armR.setAttribute("d", "M27 4 Q35 12 29 22");
+          }
+
+          const showBack = agent.facing === "back" && !agent.isWalking && agent.state !== "sleeping";
+          if (showBack) {
+            ref.eyesGroup.setAttribute("opacity", 0);
+            ref.sleepEyes.setAttribute("opacity", 0);
+          } else if (agent.state === "sleeping" && !agent.isWalking) {
+            ref.eyesGroup.setAttribute("opacity", 0);
+            ref.sleepEyes.setAttribute("opacity", 1);
+          } else {
+            ref.sleepEyes.setAttribute("opacity", 0);
+            agent.blinkTimer -= dt;
+            const isBlinking = agent.blinkTimer < 0;
+            if (agent.blinkTimer < -0.14) agent.blinkTimer = 2.5 + Math.random() * 3.2;
+            ref.eyesGroup.setAttribute("opacity", isBlinking ? 0.1 : 1);
+            const lookX = agent.facing === "left" ? -2.2 : agent.facing === "right" ? 2.2 : 0;
+            ref.pupilL.setAttribute("cx", (-7 + lookX).toFixed(1));
+            ref.pupilR.setAttribute("cx", (9 + lookX).toFixed(1));
+          }
+
+          ref.cupProp.setAttribute("opacity", !agent.isWalking && agent.state === "coffee" ? 1 : 0);
+
+          if (agent.bubble && agent.bubbleTimer > 0) {
+            agent.bubbleTimer -= dt;
+            const textWidth = Math.max(76, agent.bubble.length * 13 + 24);
+            // 打游戏时气泡贴近头顶（不遮挡上方大电视画面）
+            const bubbleY = insideRestroom ? 698 : agent.state === "gaming" && !agent.isWalking ? agent.y + 18 + bobY : agent.y + bobY;
+            ref.bubbleGroup.setAttribute("opacity", Math.min(1, agent.bubbleTimer * 2).toFixed(2));
+            ref.bubbleGroup.setAttribute("transform", `translate(${agent.x.toFixed(1)}, ${bubbleY.toFixed(1)})`);
+            ref.bubbleRect.setAttribute("x", (-textWidth / 2).toFixed(1));
+            ref.bubbleRect.setAttribute("width", textWidth.toFixed(1));
+            ref.bubbleText.textContent = agent.bubble;
+          } else {
+            ref.bubbleGroup.setAttribute("opacity", 0);
+          }
+        });
+
+        zzzParticles = zzzParticles.filter((p) => {
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            p.node.remove();
+            return false;
+          }
+          const progress = p.life / p.maxLife;
+          p.node.setAttribute("x", (p.x + Math.sin(progress * 5) * 6 + progress * 10).toFixed(1));
+          p.node.setAttribute("y", (p.y - progress * 34).toFixed(1));
+          p.node.setAttribute("opacity", (1 - progress).toFixed(2));
+          return true;
+        });
+
+        // 1. 茶水间蒸汽与咖啡机制作指示灯
+        const isBrewing = now < coffeeBrewUntil;
+        coffeeSteamEl.setAttribute("opacity", someoneCoffee || isBrewing ? 1 : 0);
+        if (coffeeLedEl) {
+          coffeeLedEl.setAttribute("fill", isBrewing ? "#f59e0b" : coffeeCount > 0 ? "#10b981" : "#64748b");
+        }
+
+        // 2. 游戏角大电视与俯视角手柄联动（每次开机只随机选 1 款 3A 游戏并持续播放，不中途乱切）
+        const someoneGaming = gamingActiveCount > 0;
+        tvContentEl.setAttribute("opacity", someoneGaming ? 1 : 0);
+        consoleLedEl.setAttribute("opacity", someoneGaming ? 1 : 0.25);
+        tvPowerLedEl.setAttribute("fill", someoneGaming ? "#22c55e" : "#ef4444");
+        tablePad1El.setAttribute("opacity", gamingActiveCount >= 1 ? 0 : 1);
+        tablePad2El.setAttribute("opacity", gamingActiveCount >= 2 ? 0 : 1);
+
+        if (someoneGaming && !tvWasGaming && tvGameGifs.length > 0) {
+          let nextIdx = Math.floor(Math.random() * tvGameGifs.length);
+          if (tvGameGifs.length > 1 && nextIdx === tvGifIdx) {
+            nextIdx = (nextIdx + 1) % tvGameGifs.length;
+          }
+          tvGifIdx = nextIdx;
+          const src = tvGameGifs[tvGifIdx];
+          const fullSrc = src.startsWith("/") ? `${getHttpBase()}${src}` : src;
+          tvGifImgEl.setAttribute("href", fullSrc);
+        }
+        tvWasGaming = someoneGaming;
+
+        // 3. 侧视写字楼窄隔间联动（侧板始终实体遮挡；没人时门向右敞开，有人时门闭合+底部镂空露脚）
+        restroomDoorOpenEl.setAttribute("opacity", someoneRestroom ? "0" : "1");
+        restroomDoorClosedEl.setAttribute("opacity", someoneRestroom ? "1" : "0");
+        restroomSidePanelEl.setAttribute("opacity", "1");
+        restroomFeetEl.setAttribute("opacity", someoneRestroom ? "1" : "0");
+        if (someoneRestroom) {
+          const footTap = Math.sin(t * 4) * 1.2;
+          restroomFeetEl.setAttribute("transform", `translate(0, ${footTap.toFixed(1)})`);
+        }
+
+        updateDeskMonitors(t);
+      }
+
+      // ==================== Wallpaper Engine 属性回调 ====================
+      function setTheme(mode) { document.body.classList.toggle("theme-dark", mode === "dark"); }
+      function setHudVisible(show) { appEl.classList.toggle("hide-hud", !show); }
+      function setControlsVisible(show) { appEl.classList.toggle("hide-controls", !show); }
+      function updateFpsLabel() {
+        fpsBadgeEl.textContent = targetFps <= 25 ? `${targetFps} FPS · 省电模式` : `${targetFps} FPS · 流畅模式`;
+        const fpsBtn = document.querySelector('.demo-btn[data-action="fps"]');
+        if (fpsBtn) fpsBtn.textContent = `帧率：${targetFps} FPS`;
+      }
+
+      window.wallpaperPropertyListener = {
+        setPaused(isPaused) { isPausedByWE = Boolean(isPaused); },
+        applyUserProperties(props) {
+          isInWallpaperEngine = true;
+          appEl.classList.remove("browser-preview");
+          if (props.theme_mode) setTheme(props.theme_mode.value);
+          if (props.auto_demo) { autoDemo = Boolean(props.auto_demo.value); syncAutoBtn(); }
+          if (props.show_hud) setHudVisible(Boolean(props.show_hud.value));
+          if (props.show_controls) setControlsVisible(Boolean(props.show_controls.value));
+          if (props.fps_limit) { targetFps = Math.max(10, Math.min(60, Number(props.fps_limit.value) || 20)); updateFpsLabel(); }
+          if (props.offset_x) { offsetX = Number(props.offset_x.value) || 0; applyStageTransform(); }
+          if (props.offset_y) { offsetY = Number(props.offset_y.value) || 0; applyStageTransform(); }
+          if (props.ws_url && props.ws_url.value) {
+            const nextUrl = String(props.ws_url.value).trim();
+            if (nextUrl && nextUrl !== wsUrl) { wsUrl = nextUrl; connectBridge(true); }
+          }
+        },
+      };
+
+      // ==================== SSE + HTTP 轮询同步（含动态工位与角色同步） ====================
+      let sseSource = null;
+      let pollFallbackTimer = null;
+
+      function getHttpBase() {
+        if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+          return window.location.origin;
+        }
+        return wsUrl.replace(/^ws(s?):\/\//i, "http$1://").replace(/\/+$/, "");
+      }
+
+      function applyRemoteSnapshot(msg) {
+        if (typeof msg.totalTokens === "number") {
+          totalTokens = msg.totalTokens;
+          tokenTotalEl.textContent = totalTokens.toLocaleString("en-US");
+        }
+        if (typeof msg.deskCount === "number" && msg.deskCount !== deskCount) {
+          deskCount = msg.deskCount;
+          rebuildDesks();
+        }
+        if (!Array.isArray(msg.agents)) return;
+
+        // 动态同步后端增删的角色（Wallpaper Engine 会自动同步你在浏览器里的修改）
+        const remoteIds = new Set(msg.agents.map((r) => r.id));
+        AGENTS = AGENTS.filter((a) => remoteIds.has(a.id));
+
+        msg.agents.forEach((remote) => {
+          let local = AGENTS.find((a) => a.id === remote.id);
+          if (!local) {
+            local = createLocalAgent(remote);
+            AGENTS.push(local);
+          } else {
+            local.name = remote.name || local.name;
+            local.harness = remote.harness || local.harness;
+            local.scarf = remote.scarf || local.scarf;
+            local.screenTheme = remote.screenTheme || local.screenTheme;
+            local.matchMode = remote.matchMode || local.matchMode;
+            local.matchKeyword = remote.matchKeyword || "";
+            if (typeof remote.deskId === "number" && remote.deskId !== local.deskId) {
+              local.deskId = remote.deskId;
+              const p = computeDeskPos(local.deskId);
+              if (!local.isWalking && (local.state === "working" || local.state === "thinking" || local.state === "sleeping")) {
+                local.x = p.x;
+                local.y = p.y + 18;
+                local.targetX = p.x;
+                local.targetY = p.y + 18;
+              }
+            }
+          }
+
+          const currentTargetState = local.pendingState || local.state;
+          if (remote.state && remote.state !== currentTargetState) {
+            sendAgentTo(local, remote.state, remote.bubble || null);
+          } else if (remote.bubble && remote.bubble !== local.bubble && !local.isWalking) {
+            local.bubble = remote.bubble;
+            local.bubbleTimer = 5.5;
+          }
+        });
+
+        syncAgentDom();
+        renderSidePanel();
+      }
+
+      function syncLiveBtn() {
+        const btn = document.querySelector('.demo-btn[data-action="toggle-live"]');
+        if (btn) {
+          btn.classList.toggle("active", liveSyncEnabled);
+          btn.textContent = liveSyncEnabled ? "真实连接：开" : "真实连接：关";
+        }
+        if (connDotEl) {
+          connDotEl.style.background = liveSyncEnabled ? "#10b981" : "#f59e0b";
+          connDotEl.style.boxShadow = liveSyncEnabled
+            ? "0 0 0 4px rgba(16, 185, 129, 0.16)"
+            : "0 0 0 4px rgba(245, 158, 11, 0.18)";
+        }
+      }
+
+      function setLiveSync(enabled) {
+        liveSyncEnabled = Boolean(enabled);
+        syncLiveBtn();
+        if (!liveSyncEnabled) {
+          if (sseSource) {
+            try { sseSource.close(); } catch {}
+            sseSource = null;
+          }
+          wsConnected = false;
+          if (connTagEl) connTagEl.textContent = "测试环境（实时连接已关闭）";
+        } else {
+          if (connTagEl) connTagEl.textContent = "正在连接真实 Harness...";
+          connectBridge(true);
+        }
+      }
+
+      async function pollStatusOnce() {
+        if (!liveSyncEnabled) return;
+        try {
+          const res = await fetch(`${getHttpBase()}/status?t=${Date.now()}`);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          if (!liveSyncEnabled) return;
+          wsConnected = true;
+          if (connTagEl) { connTagEl.textContent = "已连接真实 Harness"; connTagEl.title = "已连接 " + getHttpBase(); }
+          if (data.type === "snapshot") applyRemoteSnapshot(data);
+        } catch (err) {
+          if (!liveSyncEnabled) return;
+          if (!sseSource || sseSource.readyState !== EventSource.OPEN) {
+            wsConnected = false;
+            if (connTagEl) { connTagEl.textContent = "演示模式（等待本地服务）"; connTagEl.title = String(err?.message || err); }
+          }
+        }
+      }
+
+      function connectBridge(forceRestart = false) {
+        if (!liveSyncEnabled) return;
+        if (sseSource && forceRestart) {
+          try { sseSource.close(); } catch {}
+          sseSource = null;
+        }
+        if (!sseSource && typeof EventSource !== "undefined") {
+          try {
+            const es = new EventSource(`${getHttpBase()}/events`);
+            sseSource = es;
+            es.onopen = () => { if (!liveSyncEnabled) return; wsConnected = true; if (connTagEl) connTagEl.textContent = "已连接真实 Harness"; };
+            es.onmessage = (evt) => {
+              if (!liveSyncEnabled) return;
+              wsConnected = true;
+              if (connTagEl) connTagEl.textContent = "已连接真实 Harness";
+              try {
+                const data = JSON.parse(evt.data);
+                if (data.type === "snapshot") applyRemoteSnapshot(data);
+              } catch {}
+            };
+            es.onerror = () => { if (liveSyncEnabled) pollStatusOnce(); };
+          } catch {}
+        }
+        pollStatusOnce();
+        if (!pollFallbackTimer) {
+          pollFallbackTimer = setInterval(() => {
+            if (liveSyncEnabled && (!sseSource || sseSource.readyState !== EventSource.OPEN)) pollStatusOnce();
+          }, 1500);
+        }
+      }
+
+      function syncAutoBtn() {
+        const btn = document.querySelector('.demo-btn[data-action="auto"]');
+        if (btn) {
+          btn.classList.toggle("active", autoDemo);
+          btn.textContent = autoDemo ? "自动演示：开" : "自动演示：关";
+        }
+      }
+
+      function bindControls() {
+        coffeeMachineBtnEl.addEventListener("click", (e) => {
+          e.stopPropagation();
+          brewOneCoffee();
+        });
+        document.getElementById("side-add-desk-btn").addEventListener("click", addDesk);
+        document.getElementById("modal-close-btn").addEventListener("click", closeChairModal);
+        document.getElementById("modal-save-btn").addEventListener("click", saveChairConfig);
+        document.getElementById("modal-clear-agent-btn").addEventListener("click", clearAgentOnChair);
+        document.getElementById("modal-delete-desk-btn").addEventListener("click", () => {
+          if (editingDeskId !== null) deleteDesk(editingDeskId);
+        });
+        chairModal.addEventListener("click", (e) => {
+          if (e.target === chairModal) closeChairModal();
+        });
+        cfgHarness.addEventListener("change", () => {
+          populateDiscoveredSelect(cfgHarness.value, null, "");
+        });
+        cfgDiscovered.addEventListener("change", () => {
+          applyDiscoveredSelection(true);
+        });
+
+        document.querySelectorAll(".demo-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const action = btn.dataset.action;
+            if (action === "add-desk") addDesk();
+            else if (action === "toggle-live") setLiveSync(!liveSyncEnabled);
+            else if (action === "auto") { autoDemo = !autoDemo; syncAutoBtn(); }
+            else if (action === "work-all") { autoDemo = false; syncAutoBtn(); AGENTS.forEach((a, i) => sendAgentTo(a, i % 2 === 0 ? "working" : "thinking")); }
+            else if (action === "slack-all") {
+              autoDemo = false;
+              syncAutoBtn();
+              const s = coffeeCount > 0 ? ["gaming", "gaming", "coffee", "restroom"] : ["gaming", "gaming", "sleeping", "restroom"];
+              AGENTS.forEach((a, i) => sendAgentTo(a, s[i % s.length]));
+            }
+            else if (action === "fps") { targetFps = targetFps === 20 ? 60 : 20; updateFpsLabel(); }
+            else if (action === "wallpaper") { setHudVisible(false); setControlsVisible(false); }
+          });
+        });
+
+        document.getElementById("restore-ui-btn").addEventListener("click", () => {
+          setHudVisible(true);
+          setControlsVisible(true);
+        });
+
+        window.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && chairModal.classList.contains("open")) {
+            closeChairModal();
+            return;
+          }
+          if ((e.key === "h" || e.key === "H") && !chairModal.classList.contains("open")) {
+            const hidden = appEl.classList.contains("hide-hud") && appEl.classList.contains("hide-controls");
+            setHudVisible(hidden);
+            setControlsVisible(hidden);
+          }
+        });
+      }
+
+      setTimeout(() => {
+        if (!isInWallpaperEngine) {
+          appEl.classList.add("browser-preview");
+          setHudVisible(true);
+          setControlsVisible(true);
+        }
+      }, 300);
+
+      async function loadTvGameGifs() {
+        try {
+          const res = await fetch(`${getHttpBase()}/api/tv-games?t=${Date.now()}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.files) && data.files.length > 0) {
+              tvGameGifs = data.files;
+            }
+          }
+        } catch {}
+      }
+
+      rebuildDesks();
+      syncAgentDom();
+      renderSidePanel();
+      updateFpsLabel();
+      bindControls();
+      connectBridge(false);
+      loadTvGameGifs();
+      requestAnimationFrame(step);
+    })();
+  </script>
+</body>
+</html>
