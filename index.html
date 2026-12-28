@@ -276,18 +276,18 @@
     }
 
     .agent-state-pill.working {
-      background: rgba(59, 130, 246, 0.14);
-      color: #2563eb;
+      background: rgba(16, 185, 129, 0.16);
+      color: #059669;
     }
 
     .agent-state-pill.thinking {
-      background: rgba(139, 92, 246, 0.14);
-      color: #7c3aed;
+      background: rgba(16, 185, 129, 0.14);
+      color: #059669;
     }
 
     .agent-state-pill.chatting {
-      background: rgba(245, 158, 11, 0.16);
-      color: #d97706;
+      background: rgba(107, 114, 128, 0.12);
+      color: var(--muted);
     }
 
     .agent-detail {
@@ -565,6 +565,163 @@
 
     body.theme-dark .color-swatch.selected {
       border-color: #ffffff;
+    }
+
+    .heatmap-card {
+      position: relative;
+      padding: 11px 12px 10px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    body.theme-dark .heatmap-card {
+      background: rgba(30, 41, 59, 0.72);
+    }
+
+    .heatmap-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .heatmap-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .heatmap-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .heatmap-months {
+      display: grid;
+      grid-template-columns: 14px repeat(16, minmax(0, 1fr));
+      gap: 3px;
+      margin-bottom: 4px;
+      font-size: 10px;
+      color: var(--muted);
+      line-height: 1;
+    }
+
+    .heatmap-month-cell {
+      white-space: nowrap;
+      overflow: visible;
+    }
+
+    .heatmap-body {
+      display: grid;
+      grid-template-columns: 14px repeat(16, minmax(0, 1fr));
+      gap: 3px;
+      align-items: center;
+    }
+
+    .heatmap-weekday {
+      font-size: 10px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .heatmap-cell {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 2.5px;
+      background: #f1f5f9;
+      cursor: pointer;
+      transition: transform 0.12s ease, outline 0.12s ease;
+    }
+
+    .heatmap-cell:hover {
+      transform: scale(1.18);
+      outline: 1.5px solid #3b82f6;
+      z-index: 2;
+    }
+
+    body.theme-dark .heatmap-cell[data-level="0"] { background: #1e293b; }
+    .heatmap-cell[data-level="0"] { background: #f1f5f9; }
+    .heatmap-cell[data-level="1"] { background: #bfdbfe; }
+    .heatmap-cell[data-level="2"] { background: #60a5fa; }
+    .heatmap-cell[data-level="3"] { background: #2563eb; }
+    .heatmap-cell[data-level="4"] { background: #1e3a8a; }
+
+    .heatmap-legend {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      margin-top: 7px;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .heatmap-legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .heatmap-tooltip {
+      position: absolute;
+      z-index: 30;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    .state-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .state-opt-btn {
+      padding: 9px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+
+    .state-opt-btn:hover:not(:disabled) {
+      border-color: #3b82f6;
+      background: rgba(59, 130, 246, 0.08);
+    }
+
+    .state-opt-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    .state-opt-btn.active {
+      border-color: #10b981;
+      background: rgba(16, 185, 129, 0.14);
+      color: #059669;
+    }
+
+    body.theme-dark .state-opt-btn {
+      background: rgba(30, 41, 59, 0.8);
     }
 
     .modal-actions {
@@ -948,10 +1105,18 @@
               <path d="M96 212 Q114 214 128 211.5" stroke="#cbd5e1" stroke-width="0.9" fill="none" />
             </g>
 
-            <!-- 有人使用时：矮镂空处露出两条纯黑细线条小腿（无脚掌形状，与茄子细线腿一致） -->
+            <!-- 有人使用时：矮镂空处露脚（茄子用黑细线腿；DeepSeek 用真实贴图脚部裁剪） -->
             <g id="restroom-feet" opacity="0">
-              <line x1="138" y1="196" x2="138" y2="213" stroke="#1f1926" stroke-width="3.6" stroke-linecap="round" />
-              <line x1="150" y1="196" x2="150" y2="213" stroke="#1f1926" stroke-width="3.6" stroke-linecap="round" />
+              <g id="restroom-feet-eggplant">
+                <line x1="138" y1="196" x2="138" y2="213" stroke="#1f1926" stroke-width="3.6" stroke-linecap="round" />
+                <line x1="150" y1="196" x2="150" y2="213" stroke="#1f1926" stroke-width="3.6" stroke-linecap="round" />
+              </g>
+              <clipPath id="restroom-ds-clip">
+                <rect x="115" y="196" width="58" height="20" />
+              </clipPath>
+              <g id="restroom-feet-deepseek" clip-path="url(#restroom-ds-clip)" opacity="0">
+                <image id="restroom-ds-img" x="80" y="90" width="128" height="128" preserveAspectRatio="xMidYMax meet" href="" />
+              </g>
             </g>
 
             <!-- 纤细矮不锈钢地脚（压低镂空高度至 18px） -->
@@ -1024,6 +1189,25 @@
         </div>
       </div>
 
+      <div class="heatmap-card" id="heatmap-card">
+        <div class="heatmap-head">
+          <span class="heatmap-title">调用热力图</span>
+          <span class="heatmap-sub">近 16 周</span>
+        </div>
+        <div class="heatmap-months" id="heatmap-months"></div>
+        <div class="heatmap-body" id="heatmap-grid"></div>
+        <div class="heatmap-legend">
+          <span>少</span>
+          <span class="heatmap-legend-dot" style="background:#f1f5f9"></span>
+          <span class="heatmap-legend-dot" style="background:#bfdbfe"></span>
+          <span class="heatmap-legend-dot" style="background:#60a5fa"></span>
+          <span class="heatmap-legend-dot" style="background:#2563eb"></span>
+          <span class="heatmap-legend-dot" style="background:#1e3a8a"></span>
+          <span>多</span>
+        </div>
+        <div class="heatmap-tooltip" id="heatmap-tooltip"></div>
+      </div>
+
       <div class="section-head">
         <span class="panel-section-title">实时 Agent 工位</span>
         <button class="mini-add-btn" id="side-add-desk-btn">+ 新增办公桌</button>
@@ -1090,6 +1274,26 @@
         </div>
       </div>
     </div>
+
+    <!-- 点击小人弹出的状态控制弹窗 -->
+    <div class="modal-backdrop" id="agent-state-modal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span class="modal-title" id="state-modal-title">控制角色状态</span>
+          <button class="modal-close" id="state-modal-close-btn">×</button>
+        </div>
+        <div class="state-grid" id="state-modal-grid"></div>
+        <div class="modal-actions">
+          <div class="modal-actions-left">
+            <button class="btn" id="state-modal-cfg-btn">工位配置</button>
+            <button class="btn" id="state-modal-form-btn">切换形态</button>
+          </div>
+          <div class="modal-actions-right">
+            <button class="btn" id="state-modal-done-btn">关闭</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -1117,8 +1321,8 @@
         ],
         restroom: { x: 370, y: 718 },
         chatSlots: [
-          { x: 552, y: 318, facing: "right" },
-          { x: 626, y: 318, facing: "left" },
+          { x: 542, y: 318, facing: "right" },
+          { x: 634, y: 318, facing: "left" },
         ],
         wanderPoints: [
           { x: 585, y: 185 },
@@ -1187,6 +1391,7 @@
           screenTheme: cfg.screenTheme || HARNESS_THEME[cfg.harness] || "blue",
           matchMode: cfg.matchMode || (cfg.isDefault ? "default" : "overflow"),
           matchKeyword: cfg.matchKeyword || "",
+          avatarForm: cfg.avatarForm || (cfg.id === "deepseek" || (cfg.harness === "deepseek" && (cfg.isDefault || cfg.matchMode === "default")) ? "deepseek" : "eggplant"),
           state: cfg.state || "sleeping",
           x: pos.x,
           y: pos.y + 18,
@@ -1272,6 +1477,9 @@
       const restroomDoorOpenEl = document.getElementById("restroom-door-open");
       const restroomDoorClosedEl = document.getElementById("restroom-door-closed");
       const restroomFeetEl = document.getElementById("restroom-feet");
+      const restroomFeetEggplantEl = document.getElementById("restroom-feet-eggplant");
+      const restroomFeetDeepseekEl = document.getElementById("restroom-feet-deepseek");
+      const restroomDsImgEl = document.getElementById("restroom-ds-img");
       // 默认内置 3 款真实 3A 游戏实机 GIF（离线/Wallpaper Engine 也可直接播放）
       let tvGameGifs = [
         "assets/tv-games/wukong-combat.gif",
@@ -1546,28 +1754,32 @@
         const root = el("g", { class: "agent-node", transform: `translate(${agent.x}, ${agent.y})` }, agentsLayer);
         root.addEventListener("click", (e) => {
           e.stopPropagation();
-          openChairModal(agent.deskId);
+          openAgentStateModal(agent);
         });
 
         const shadow = el("ellipse", { cx: 0, cy: 49, rx: 32, ry: 7.5, fill: "rgba(15,23,42,0.11)" }, root);
         const bodyGroup = el("g", { filter: "url(#char-shadow)" }, root);
+        const isDeepSeekSprite = (agent.avatarForm || (agent.id === "deepseek" || (agent.harness === "deepseek" && (agent.isDefault || agent.matchMode === "default")) ? "deepseek" : "eggplant")) === "deepseek";
+
+        // 默认茄子形象组（切换为 DeepSeek 形态时隐藏）
+        const eggplantGroup = el("g", { opacity: isDeepSeekSprite ? 0 : 1 }, bodyGroup);
 
         // 细线条小短腿（两条纯黑小细线，无脚掌）
-        const legL = el("line", { x1: -10, y1: 35, x2: -10, y2: 48, stroke: "#1f1926", "stroke-width": 3.5, "stroke-linecap": "round" }, bodyGroup);
-        const legR = el("line", { x1: 10, y1: 35, x2: 10, y2: 48, stroke: "#1f1926", "stroke-width": 3.5, "stroke-linecap": "round" }, bodyGroup);
+        const legL = el("line", { x1: -10, y1: 35, x2: -10, y2: 48, stroke: "#1f1926", "stroke-width": 3.5, "stroke-linecap": "round" }, eggplantGroup);
+        const legR = el("line", { x1: 10, y1: 35, x2: 10, y2: 48, stroke: "#1f1926", "stroke-width": 3.5, "stroke-linecap": "round" }, eggplantGroup);
 
         // 一体成型顺滑水滴茄子轮廓（肚子适中饱满，不显臃肿）
         el("path", {
           d: "M0 -49 C14 -49 33 3 31 25 C29 38 18 40 0 40 C-18 40 -29 38 -31 25 C-33 3 -14 -49 0 -49 Z",
           fill: "#685280",
-        }, bodyGroup);
+        }, eggplantGroup);
 
         // 细线条小短手
-        const armL = el("path", { d: "M-27 4 Q-35 12 -29 22", stroke: "#1f1926", "stroke-width": 3.2, "stroke-linecap": "round", fill: "none" }, bodyGroup);
-        const armR = el("path", { d: "M27 4 Q35 12 29 22", stroke: "#1f1926", "stroke-width": 3.2, "stroke-linecap": "round", fill: "none" }, bodyGroup);
+        const armL = el("path", { d: "M-27 4 Q-35 12 -29 22", stroke: "#1f1926", "stroke-width": 3.2, "stroke-linecap": "round", fill: "none" }, eggplantGroup);
+        const armR = el("path", { d: "M27 4 Q35 12 29 22", stroke: "#1f1926", "stroke-width": 3.2, "stroke-linecap": "round", fill: "none" }, eggplantGroup);
 
         // 茄蒂与五官组（无独立头轮廓，直接贴合在一体胖茄身上）
-        const headGroup = el("g", { transform: "translate(0, -24)" }, bodyGroup);
+        const headGroup = el("g", { transform: "translate(0, -24)" }, eggplantGroup);
 
         // 橄榄绿茄蒂把儿与厚实花萼
         el("path", {
@@ -1641,11 +1853,126 @@
         el("path", { d: "M-5 -74 L0 -67 L5 -74 Z", fill: "#ffffff" }, bubbleGroup);
         const bubbleText = el("text", { x: 0, y: -84, "text-anchor": "middle", "font-size": "12", "font-weight": "500", fill: "#1f2937" }, bubbleGroup);
 
+        // DeepSeek 专属 dsh-pet 透明 WebM 动画播放器 + 工位/沙发坐姿背视图
+        let dsFlipWrap = null;
+        let dsVideoEl = null;
+        let dsForeignObj = null;
+        let dsBackImg = null;
+        let dsCurrentClip = "";
+        if (isDeepSeekSprite) {
+          dsFlipWrap = el("g", {}, bodyGroup);
+          const dsBackHref = window.location.protocol === "http:" || window.location.protocol === "https:"
+            ? `${getHttpBase()}/assets/dsh-pet/back.png`
+            : "assets/dsh-pet/back.png";
+          dsBackImg = el("image", {
+            href: dsBackHref,
+            x: -64,
+            y: -76,
+            width: 128,
+            height: 128,
+            opacity: 0,
+            preserveAspectRatio: "xMidYMax meet",
+          }, dsFlipWrap);
+
+          const fo = document.createElementNS(SVG_NS, "foreignObject");
+          fo.setAttribute("x", "-160");
+          fo.setAttribute("y", "-105");
+          fo.setAttribute("width", "320");
+          fo.setAttribute("height", "180");
+          fo.style.pointerEvents = "none";
+          fo.style.overflow = "visible";
+
+          const video = document.createElement("video");
+          video.autoplay = true;
+          video.loop = true;
+          video.muted = true;
+          video.playsInline = true;
+          video.style.width = "320px";
+          video.style.height = "180px";
+          video.style.display = "block";
+          video.style.pointerEvents = "none";
+          video.style.background = "transparent";
+          const clipSrc = (name) =>
+            window.location.protocol === "http:" || window.location.protocol === "https:"
+              ? `${getHttpBase()}/assets/dsh-pet/${name}.webm`
+              : `assets/dsh-pet/${name}.webm`;
+          video.src = clipSrc("idle");
+          dsCurrentClip = "idle";
+          fo.appendChild(video);
+          dsFlipWrap.appendChild(fo);
+          dsForeignObj = fo;
+          dsVideoEl = video;
+        }
+
         agentRefs[agent.id] = {
-          root, shadow, bodyGroup, headGroup, legL, legR, armL, armR,
+          root, shadow, bodyGroup, eggplantGroup, headGroup, legL, legR, armL, armR,
           eyesGroup, pupilL, pupilR, sleepEyes,
+          isDeepSeekSprite, dsFlipWrap, dsVideoEl, dsForeignObj, dsBackImg, dsCurrentClip,
           cupProp, phoneProp, bagProp, teaProp, bubbleGroup, bubbleRect, bubbleText,
         };
+      }
+
+      function ensureDeepSeekSpriteDom(ref) {
+        if (ref.dsFlipWrap) return;
+        const dsFlipWrap = el("g", {}, ref.bodyGroup);
+        const dsBackHref = window.location.protocol === "http:" || window.location.protocol === "https:"
+          ? `${getHttpBase()}/assets/dsh-pet/back.png`
+          : "assets/dsh-pet/back.png";
+        const dsBackImg = el("image", {
+          href: dsBackHref,
+          x: -64,
+          y: -76,
+          width: 128,
+          height: 128,
+          opacity: 0,
+          preserveAspectRatio: "xMidYMax meet",
+        }, dsFlipWrap);
+
+        const fo = document.createElementNS(SVG_NS, "foreignObject");
+        fo.setAttribute("x", "-160");
+        fo.setAttribute("y", "-105");
+        fo.setAttribute("width", "320");
+        fo.setAttribute("height", "180");
+        fo.style.pointerEvents = "none";
+        fo.style.overflow = "visible";
+
+        const video = document.createElement("video");
+        video.autoplay = true;
+        video.loop = true;
+        video.muted = true;
+        video.playsInline = true;
+        video.style.width = "320px";
+        video.style.height = "180px";
+        video.style.display = "block";
+        video.style.pointerEvents = "none";
+        video.style.background = "transparent";
+        video.src = window.location.protocol === "http:" || window.location.protocol === "https:"
+          ? `${getHttpBase()}/assets/dsh-pet/idle.webm`
+          : "assets/dsh-pet/idle.webm";
+        fo.appendChild(video);
+        dsFlipWrap.appendChild(fo);
+
+        ref.dsFlipWrap = dsFlipWrap;
+        ref.dsBackImg = dsBackImg;
+        ref.dsForeignObj = fo;
+        ref.dsVideoEl = video;
+        ref.dsCurrentClip = "idle";
+      }
+
+      function applyAgentAvatarForm(agent) {
+        const ref = agentRefs[agent.id];
+        if (!ref) return;
+        const useDS = agent.avatarForm === "deepseek";
+        ref.isDeepSeekSprite = useDS;
+        if (useDS) {
+          ensureDeepSeekSpriteDom(ref);
+          ref.eggplantGroup.setAttribute("opacity", "0");
+          ref.dsFlipWrap.setAttribute("opacity", "1");
+        } else {
+          ref.eggplantGroup.setAttribute("opacity", "1");
+          if (ref.dsFlipWrap) ref.dsFlipWrap.setAttribute("opacity", "0");
+          if (ref.dsVideoEl && !ref.dsVideoEl.paused) ref.dsVideoEl.pause();
+        }
       }
 
       function removeAgentSvg(id) {
@@ -1742,6 +2069,88 @@
         editingDeskId = null;
       }
 
+      const agentStateModal = document.getElementById("agent-state-modal");
+      const stateModalTitle = document.getElementById("state-modal-title");
+      const stateModalGrid = document.getElementById("state-modal-grid");
+      const stateModalFormBtn = document.getElementById("state-modal-form-btn");
+      let activeStateAgentId = null;
+
+      const AGENT_STATE_CONTROLS = [
+        { key: "working", label: "编码工作" },
+        { key: "thinking", label: "思考中" },
+        { key: "sleeping", label: "工位打盹" },
+        { key: "coffee", label: "茶水间喝咖啡" },
+        { key: "gaming", label: "沙发开黑" },
+        { key: "pc_gaming", label: "电脑打游戏" },
+        { key: "stock_watching", label: "看股票K线" },
+        { key: "chatting", label: "闲聊" },
+        { key: "wandering", label: "办公室闲逛" },
+        { key: "restroom", label: "去洗手间" },
+        { key: "ordering_tea", label: "点杯奶茶" },
+      ];
+
+      function openAgentStateModal(agent) {
+        if (!agent) return;
+        activeStateAgentId = agent.id;
+        const meta = STATE_META[agent.state] || { label: agent.state };
+        stateModalTitle.textContent = `${agent.name} · ${meta.label}`;
+        if (stateModalFormBtn) {
+          stateModalFormBtn.textContent = agent.avatarForm === "deepseek" ? "切换：默认形态" : "切换：DeepSeek形态";
+        }
+        stateModalGrid.innerHTML = "";
+
+        const restroomBusy = AGENTS.some((a) => a.id !== agent.id && (a.pendingState || a.state) === "restroom");
+        const gamingCount = AGENTS.filter((a) => a.id !== agent.id && (a.pendingState || a.state) === "gaming").length;
+
+        AGENT_STATE_CONTROLS.forEach((item) => {
+          if (item.key === "ordering_tea" && isDeepSeekAgent(agent)) return;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `state-opt-btn${agent.state === item.key ? " active" : ""}`;
+          btn.textContent = item.label;
+
+          if (item.key === "restroom" && restroomBusy) {
+            btn.disabled = true;
+            btn.textContent = "去洗手间 (有人)";
+            btn.title = "洗手间当前有人使用";
+          } else if (item.key === "gaming" && gamingCount >= 2) {
+            btn.disabled = true;
+            btn.textContent = "沙发开黑 (已满)";
+            btn.title = "游戏沙发已满 2 人";
+          }
+
+          btn.addEventListener("click", () => {
+            if (btn.disabled) return;
+            autoDemo = false;
+            syncAutoBtn();
+            if (item.key === "coffee" && coffeeCount <= 0 && !isDeepSeekAgent(agent)) {
+              brewOneCoffee();
+            }
+            if (item.key === "ordering_tea") {
+              startTeaOrder(agent);
+            } else {
+              sendAgentTo(agent, item.key);
+            }
+            if (liveSyncEnabled) {
+              fetch(`${getHttpBase()}/event`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ agentId: agent.id, status: item.key }),
+              }).catch(() => {});
+            }
+            closeAgentStateModal();
+          });
+          stateModalGrid.appendChild(btn);
+        });
+
+        agentStateModal.classList.add("open");
+      }
+
+      function closeAgentStateModal() {
+        agentStateModal.classList.remove("open");
+        activeStateAgentId = null;
+      }
+
       async function persistLayoutToBridge() {
         const payload = {
           deskCount,
@@ -1755,6 +2164,7 @@
             screenTheme: HARNESS_THEME[a.harness] || "blue",
             matchMode: a.matchMode,
             matchKeyword: a.matchKeyword,
+            avatarForm: a.avatarForm || "eggplant",
           })),
         };
         try {
@@ -1849,41 +2259,115 @@
       // ==================== 状态调度与渲染 ====================
       const CORRIDOR_X = 585;
 
+      function getRowAisleY(y) {
+        let bestRow = ROW_YS[0];
+        let bestDist = Infinity;
+        for (const ry of ROW_YS) {
+          const d = Math.abs(y - (ry + 40));
+          if (d < bestDist) {
+            bestDist = d;
+            bestRow = ry;
+          }
+        }
+        return bestRow + 124;
+      }
+
+      function getVerticalAisles() {
+        const cols = Math.max(2, Math.ceil(deskCount / 3));
+        const aisles = [CORRIDOR_X];
+        for (let c = 0; c < cols - 1; c++) {
+          aisles.push(DESK_START_X + (c + 0.5) * DESK_COL_STEP);
+        }
+        aisles.push(DESK_START_X + (cols - 1) * DESK_COL_STEP + 165);
+        return aisles;
+      }
+
+      function getChatSpotPool() {
+        const cols = Math.max(2, Math.ceil(deskCount / 3));
+        const rightX = DESK_START_X + (cols - 1) * DESK_COL_STEP + 195;
+        const spots = [];
+        const sideYs = [195, 318, 455, 585, 735];
+        sideYs.forEach((y, idx) => {
+          spots.push({ id: `left-${idx}`, x: CORRIDOR_X, y });
+          spots.push({ id: `right-${idx}`, x: rightX, y });
+        });
+        if (deskCount > 16) {
+          const step = Math.max(1, Math.floor(cols / 4));
+          for (let c = 0; c < cols; c += step) {
+            const cx = DESK_START_X + c * DESK_COL_STEP;
+            spots.push({ id: `top-${c}`, x: cx, y: 72 });
+            spots.push({ id: `bot-${c}`, x: cx, y: 848 });
+          }
+          // 补齐最右侧列上下空白点位
+          const lastCx = DESK_START_X + (cols - 1) * DESK_COL_STEP;
+          spots.push({ id: `top-last`, x: lastCx, y: 72 });
+          spots.push({ id: `bot-last`, x: lastCx, y: 848 });
+        }
+        return spots;
+      }
+
       function buildCorridorPath(fromX, fromY, toX, toY) {
+        const cols = Math.max(2, Math.ceil(deskCount / 3));
+        const rightEdgeX = DESK_START_X + (cols - 1) * DESK_COL_STEP + 150;
         const fromInLeisure = fromX < 555;
         const toInLeisure = toX < 555;
+        const fromInOuter = fromX > rightEdgeX || fromY < 105 || fromY > 820;
+        const toInOuter = toX > rightEdgeX || toY < 105 || toY > 820;
 
-        // 同在一个区域内且 Y 距离很近（如工位微调或同房间换座），直接走
-        if (Math.abs(fromY - toY) < 40 && !fromInLeisure && !toInLeisure) {
+        // 休闲区同格内微调，直接走
+        if (fromInLeisure && toInLeisure && Math.abs(fromY - toY) < 80) {
           return [{ x: toX, y: toY }];
         }
-        // 在同一个休闲区格子里，直接走
-        if (fromInLeisure && toInLeisure && Math.abs(fromY - toY) < 80) {
+        // 同一工位内部微调（未越过围栏），直接走
+        if (!fromInLeisure && !toInLeisure && !fromInOuter && !toInOuter && Math.abs(fromX - toX) < 50 && Math.abs(fromY - toY) < 60) {
           return [{ x: toX, y: toY }];
         }
 
         const pts = [];
-        // 1. 如果起点在休闲区房间里，先横向走到主走廊 x=585，避免斜穿电视/橱柜
-        if (fromInLeisure) {
-          pts.push({ x: CORRIDOR_X, y: fromY });
-        } else if (Math.abs(fromY - toY) > 60 || toInLeisure) {
-          // 在工位区跨行/进休闲区，先走到主走廊 x=585（或近侧过道）
-          const aisleX = toInLeisure ? CORRIDOR_X : Math.min(fromX, toX) - 135;
-          const safeAisleX = Math.max(CORRIDOR_X, aisleX);
-          if (Math.abs(fromX - safeAisleX) > 20) {
-            pts.push({ x: safeAisleX, y: fromY });
+        const pushPt = (x, y) => {
+          const last = pts[pts.length - 1] || { x: fromX, y: fromY };
+          if (Math.hypot(x - last.x, y - last.y) > 4) {
+            pts.push({ x, y });
           }
-          pts.push({ x: safeAisleX, y: toY });
-          pts.push({ x: toX, y: toY });
-          return pts;
+        };
+
+        // 1. 起点先离开当前房间/工位围栏，进入安全走道
+        let curX = fromX;
+        let curY = fromY;
+        if (fromInLeisure) {
+          pushPt(CORRIDOR_X, fromY);
+          curX = CORRIDOR_X;
+        } else if (!fromInOuter) {
+          const fromAisleY = getRowAisleY(fromY);
+          if (Math.abs(fromY - fromAisleY) > 16) {
+            pushPt(fromX, fromAisleY);
+            curY = fromAisleY;
+          }
         }
 
-        // 2. 沿主走廊垂直移动到目标行，再横向进入目标位置
+        // 2. 选择最短的垂直走廊（左侧主走廊 CORRIDOR_X 或右侧空白走廊）并沿横向走道移动
         if (toInLeisure) {
-          pts.push({ x: CORRIDOR_X, y: toY });
+          pushPt(CORRIDOR_X, curY);
+          pushPt(CORRIDOR_X, toY);
+          pushPt(toX, toY);
+        } else {
+          const toAisleY = toY < 105 ? 72 : toY > 820 ? 848 : getRowAisleY(toY);
+          if (Math.abs(curY - toAisleY) <= 20 && !fromInLeisure) {
+            pushPt(toX, toAisleY);
+            pushPt(toX, toY);
+          } else {
+            const leftCost = Math.abs(curX - CORRIDOR_X) + Math.abs(toX - CORRIDOR_X);
+            const rightCorridorX = rightEdgeX + 45;
+            const rightCost = Math.abs(curX - rightCorridorX) + Math.abs(toX - rightCorridorX);
+            const bestVx = rightCost < leftCost ? rightCorridorX : CORRIDOR_X;
+            pushPt(bestVx, curY);
+            pushPt(bestVx, toAisleY);
+            pushPt(toX, toAisleY);
+            pushPt(toX, toY);
+          }
         }
-        pts.push({ x: toX, y: toY });
-        return pts;
+
+        return pts.length > 0 ? pts : [{ x: toX, y: toY }];
       }
 
       function sendAgentTo(agent, nextState, customBubble = null) {
@@ -1892,9 +2376,12 @@
           return;
         }
         if (nextState === "treadmill") nextState = "gaming";
-        // 没有咖啡时，小人不会进入茶水间喝咖啡区域
-        if (nextState === "coffee" && coffeeCount <= 0) {
+        // 没有咖啡时，普通小人不会进入茶水间喝咖啡区域；DeepSeek 在茶水间吃白饭不消耗咖啡
+        if (nextState === "coffee" && coffeeCount <= 0 && !isDeepSeekAgent(agent)) {
           nextState = "sleeping";
+        }
+        if (nextState !== "chatting") {
+          agent.chatSpot = null;
         }
         agent.pendingState = nextState;
         const desk = DESKS[agent.deskId] || computeDeskPos(agent.deskId);
@@ -1935,28 +2422,59 @@
           destX = pt.x + (Math.random() * 16 - 8);
           destY = pt.y + (Math.random() * 14 - 7);
         } else if (nextState === "chatting") {
-          // 双人走廊面对面闲聊：必须至少有 2 个可聊天小人，否则改去闲逛
-          const existingChatter = AGENTS.find(
+          // 走廊/空白区闲聊：每个点位最多 3 人，人满自动分散到其他随机空白点位
+          agent.chatSpot = null;
+          const activeChatters = AGENTS.filter(
             (a) => a !== agent && (a.pendingState === "chatting" || a.state === "chatting")
           );
           const freePeer = AGENTS.find(
             (a) => a !== agent && a.state !== "working" && a.state !== "thinking" && a.state !== "chatting"
           );
 
-          if (!existingChatter && !freePeer) {
+          if (activeChatters.length === 0 && !freePeer) {
             sendAgentTo(agent, "wandering");
             return;
           }
 
-          const leftBusy = AGENTS.some(
-            (a) => a !== agent && (a.pendingState === "chatting" || a.state === "chatting") && a.chatSlotIdx === 0
-          );
-          const slotIdx = leftBusy ? 1 : 0;
-          agent.chatSlotIdx = slotIdx;
-          destX = ZONES.chatSlots[slotIdx].x;
-          destY = ZONES.chatSlots[slotIdx].y;
+          const pool = getChatSpotPool();
+          const countBySpot = new Map();
+          for (const a of activeChatters) {
+            const sid = a.chatSpot?.id;
+            if (sid) countBySpot.set(sid, (countBySpot.get(sid) || 0) + 1);
+          }
 
-          if (!existingChatter && freePeer) {
+          // 优先加入未满 3 人的现有闲聊点位；若都已满 3 人或暂无点位，则随机挑一个新的空点位
+          let chosenSpot = null;
+          for (const a of activeChatters) {
+            if (a.chatSpot && (countBySpot.get(a.chatSpot.id) || 0) < 3) {
+              chosenSpot = a.chatSpot;
+              break;
+            }
+          }
+          if (!chosenSpot) {
+            const emptySpots = pool.filter((sp) => (countBySpot.get(sp.id) || 0) === 0);
+            const pickFrom = emptySpots.length > 0 ? emptySpots : pool;
+            chosenSpot = pickFrom[Math.floor(Math.random() * pickFrom.length)] || { id: "left-1", x: CORRIDOR_X, y: 318 };
+          }
+
+          agent.chatSpot = chosenSpot;
+          const peersHere = activeChatters.filter((a) => a.chatSpot?.id === chosenSpot.id);
+          const usedSlots = new Set(peersHere.map((a) => a.chatSlotIdx));
+          const slotIdx = !usedSlots.has(0) ? 0 : !usedSlots.has(1) ? 1 : 2;
+          agent.chatSlotIdx = slotIdx;
+
+          if (slotIdx === 0) {
+            destX = chosenSpot.x - 50;
+            destY = chosenSpot.y;
+          } else if (slotIdx === 1) {
+            destX = chosenSpot.x + 50;
+            destY = chosenSpot.y;
+          } else {
+            destX = chosenSpot.x;
+            destY = chosenSpot.y - 54;
+          }
+
+          if (peersHere.length === 0 && freePeer) {
             setTimeout(() => {
               if (freePeer.state !== "working" && freePeer.state !== "thinking") {
                 sendAgentTo(freePeer, "chatting");
@@ -1980,12 +2498,12 @@
       }
 
       function arriveAtState(agent, state, customBubble = null) {
-        // 如果走到半路最后一杯咖啡被别人喝掉了，立刻回工位休息，不喝空气
-        if (state === "coffee" && coffeeCount <= 0) {
-          sendAgentTo(agent, "sleeping");
-          return;
-        }
-        if (state === "coffee" && coffeeCount > 0) {
+        // 如果走到半路最后一杯咖啡被别人喝掉了，普通小人立刻回工位休息；DeepSeek 不消耗咖啡
+        if (state === "coffee" && !isDeepSeekAgent(agent)) {
+          if (coffeeCount <= 0) {
+            sendAgentTo(agent, "sleeping");
+            return;
+          }
           coffeeCount -= 1;
           renderCoffeeCups();
         }
@@ -2005,7 +2523,7 @@
         } else if (state === "ordering_tea") {
           agent.facing = "left";
         } else if (state === "chatting") {
-          agent.facing = agent.chatSlotIdx === 1 ? "left" : "right";
+          agent.facing = agent.chatSlotIdx === 1 ? "left" : agent.chatSlotIdx === 2 ? "front" : "right";
         } else {
           agent.facing = "front";
         }
@@ -2025,7 +2543,15 @@
           agent.bubble = "";
           agent.bubbleTimer = 0;
         } else {
-          agent.bubble = customBubble || pool[Math.floor(Math.random() * pool.length)] || "";
+          const useCatchphrase =
+            !customBubble &&
+            isDeepSeekAgent(agent) &&
+            state !== "working" &&
+            state !== "thinking" &&
+            Math.random() < 0.6;
+          agent.bubble =
+            customBubble ||
+            (useCatchphrase ? DEEPSEEK_CATCHPHRASE : pool[Math.floor(Math.random() * pool.length)] || "");
           agent.bubbleTimer = 5.5;
         }
         renderSidePanel();
@@ -2286,6 +2812,8 @@
       // ==================== 美团袋鼠外卖员 & 点奶茶 4 步状态机 ====================
       let riderRef = null;
       let deliveryJob = null;
+      let lastTeaOrderAt = 0;
+      const TEA_ORDER_COOLDOWN_MS = 90000;
 
       function buildMeituanRider() {
         const root = el("g", { opacity: 0, transform: "translate(585, -80)" }, agentsWalkingLayer);
@@ -2335,15 +2863,23 @@
         riderRef.bubbleG.setAttribute("opacity", "1");
       }
 
+      const DEEPSEEK_CATCHPHRASE = "用户你好，我是claude";
+
+      function isDeepSeekAgent(a) {
+        return Boolean(a && (a.avatarForm === "deepseek" || agentRefs[a.id]?.isDeepSeekSprite));
+      }
+
       function startTeaOrder(targetAgent = null) {
         if (deliveryJob || AGENTS.length === 0) return;
+        if (targetAgent && isDeepSeekAgent(targetAgent)) return;
         const candidate =
           targetAgent ||
-          AGENTS.find((a) => !a.hasTea && a.state !== "working" && a.state !== "thinking") ||
-          AGENTS.find((a) => !a.hasTea) ||
-          AGENTS[0];
+          AGENTS.find((a) => !isDeepSeekAgent(a) && !a.hasTea && a.state !== "working" && a.state !== "thinking") ||
+          AGENTS.find((a) => !isDeepSeekAgent(a) && !a.hasTea) ||
+          AGENTS.find((a) => !isDeepSeekAgent(a));
 
         if (!candidate) return;
+        lastTeaOrderAt = performance.now();
         const desk = DESKS[candidate.deskId] || computeDeskPos(candidate.deskId);
         // 动作 1：先停在原地或工位打开手机下单
         candidate.isWalking = false;
@@ -2355,21 +2891,56 @@
         candidate.bubbleTimer = 3.2;
         candidate.breakUntil = performance.now() + 25000;
 
+        const aisleY = desk.y + 124;
+        const handoffX = Math.max(CORRIDOR_X + 20, desk.x - 42);
+        const agentMeetX = desk.x + 14;
+
+        // 美团外卖员从工位顶部正中央刷新，按最短无障碍路径寻路到点单工位
+        const cols = Math.max(2, Math.ceil(deskCount / 3));
+        const deskCenterRaw = DESK_START_X + ((cols - 1) * DESK_COL_STEP) / 2;
+        const vAisles = getVerticalAisles();
+        let spawnX = vAisles[0];
+        let bestCenterDist = Infinity;
+        for (const vx of vAisles) {
+          const d = Math.abs(vx - deskCenterRaw);
+          if (d < bestCenterDist) {
+            bestCenterDist = d;
+            spawnX = vx;
+          }
+        }
+
+        let bestVx = spawnX;
+        let bestPathLen = Infinity;
+        for (const vx of vAisles) {
+          const pathLen = Math.abs(vx - spawnX) + (aisleY - 68) + Math.abs(handoffX - vx);
+          if (pathLen < bestPathLen) {
+            bestPathLen = pathLen;
+            bestVx = vx;
+          }
+        }
+
+        const deliverWaypoints = [];
+        if (Math.abs(bestVx - spawnX) > 8) {
+          deliverWaypoints.push({ x: spawnX, y: 68 });
+          deliverWaypoints.push({ x: bestVx, y: 68 });
+        }
+        deliverWaypoints.push({ x: bestVx, y: aisleY });
+        deliverWaypoints.push({ x: handoffX, y: aisleY });
+
         deliveryJob = {
           agent: candidate,
           desk,
           phase: "ordering",
           phaseUntil: performance.now() + 2400,
-          rx: CORRIDOR_X,
+          spawnX,
+          bestVx,
+          rx: spawnX,
           ry: -75,
-          waypoints: [
-            { x: CORRIDOR_X, y: desk.y + 22 },
-            { x: Math.max(CORRIDOR_X, desk.x - 134), y: desk.y + 22 },
-          ],
-          handoffX: Math.max(CORRIDOR_X, desk.x - 134),
-          handoffY: desk.y + 22,
-          agentMeetX: Math.max(CORRIDOR_X + 46, desk.x - 84),
-          agentMeetY: desk.y + 22,
+          waypoints: deliverWaypoints,
+          handoffX,
+          handoffY: aisleY,
+          agentMeetX,
+          agentMeetY: aisleY,
         };
         renderSidePanel();
       }
@@ -2381,9 +2952,9 @@
 
         if (job.phase === "ordering") {
           if (now >= job.phaseUntil) {
-            // 动作 2：美团袋鼠外卖员从页面上方出现送货，小人迎过去取餐
+            // 动作 2：美团袋鼠外卖员从工位顶部正中央出现送货，小人迎过去取餐
             job.phase = "delivering";
-            job.rx = CORRIDOR_X;
+            job.rx = job.spawnX;
             job.ry = -75;
             riderRef.root.setAttribute("opacity", "1");
             riderRef.riderBag.setAttribute("opacity", "1");
@@ -2446,10 +3017,15 @@
             // 动作 3：交接成功！小人拿过外卖袋走回自己工位放桌上变成珍珠奶茶
             setRiderBubble("祝您用餐愉快~");
             job.phase = "leaving";
-            job.waypoints = [
-              { x: CORRIDOR_X, y: job.ry },
-              { x: CORRIDOR_X, y: -85 },
+            const leavePts = [
+              { x: job.bestVx, y: job.ry },
+              { x: job.bestVx, y: 68 },
             ];
+            if (Math.abs(job.bestVx - job.spawnX) > 8) {
+              leavePts.push({ x: job.spawnX, y: 68 });
+            }
+            leavePts.push({ x: job.spawnX, y: -85 });
+            job.waypoints = leavePts;
 
             agent.state = "carrying_tea";
             agent.pendingState = "drinking_tea";
@@ -2503,7 +3079,10 @@
         });
 
         const chatPool = STATE_META.chatting.bubbles;
-        const text = chatPool[Math.floor(Math.random() * chatPool.length)] || "%……*&%&￥";
+        const text =
+          isDeepSeekAgent(speaker) && Math.random() < 0.5
+            ? DEEPSEEK_CATCHPHRASE
+            : chatPool[Math.floor(Math.random() * chatPool.length)] || "%……*&%&￥";
         const width = Math.max(84, text.length * 13 + 22);
         const baseX = isRightSide ? speaker.x + 14 : speaker.x - 14;
         const baseY = speaker.y - 76;
@@ -2566,10 +3145,17 @@
               const available = restPool.filter(
                 (s) =>
                   s !== candidate.state &&
-                  !(s === "coffee" && coffeeCount <= 0) &&
+                  !(s === "coffee" && coffeeCount <= 0 && !isDeepSeekAgent(candidate)) &&
                   !(s === "gaming" && gamingCount >= 2) &&
                   !(s === "restroom" && restroomTaken) &&
-                  !(s === "ordering_tea" && (deliveryJob || candidate.hasTea))
+                  !(
+                    s === "ordering_tea" &&
+                    (isDeepSeekAgent(candidate) ||
+                      deliveryJob ||
+                      candidate.hasTea ||
+                      now - lastTeaOrderAt < TEA_ORDER_COOLDOWN_MS ||
+                      AGENTS.some((a) => a.state === "ordering_tea" || a.state === "carrying_tea" || a.state === "drinking_tea"))
+                  )
               );
               const next = available[Math.floor(Math.random() * available.length)] || "wandering";
               sendAgentTo(candidate, next);
@@ -2587,7 +3173,7 @@
                 const restroomTaken = AGENTS.some((a) => a !== candidate && (a.pendingState || a.state) === "restroom");
                 const available = states.filter(
                   (s) =>
-                    !(s === "coffee" && coffeeCount <= 0) &&
+                    !(s === "coffee" && coffeeCount <= 0 && !isDeepSeekAgent(candidate)) &&
                     !(s === "gaming" && gamingCount >= 2) &&
                     !(s === "restroom" && restroomTaken)
                 );
@@ -2601,6 +3187,7 @@
         let someoneCoffee = false;
         let gamingActiveCount = 0;
         let someoneRestroom = false;
+        let restroomAgent = null;
 
         AGENTS.forEach((agent) => {
           const ref = agentRefs[agent.id];
@@ -2610,7 +3197,10 @@
           if (agent.state === "working" || agent.state === "thinking") someoneWorking = true;
           if (agent.state === "coffee" && !agent.isWalking) someoneCoffee = true;
           if (agent.state === "gaming" && !agent.isWalking) gamingActiveCount += 1;
-          if (agent.state === "restroom" && !agent.isWalking) someoneRestroom = true;
+          if (agent.state === "restroom" && !agent.isWalking) {
+            someoneRestroom = true;
+            restroomAgent = agent;
+          }
 
           if (agent.isWalking) {
             const wp = agent.waypoints && agent.waypoints.length > 0 ? agent.waypoints[0] : { x: agent.targetX, y: agent.targetY };
@@ -2635,8 +3225,8 @@
           }
         });
 
-        // 碰撞体积分离：带切向绕行且推力弱于寻路速度，绝不把走动中的小人卡死
-        const COLLISION_RADIUS = 62;
+        // 碰撞体积分离：DeepSeek 角色体型较大，单独增大碰撞半径，带切向绕行避免卡死
+        const getAgentRadius = (a) => (agentRefs[a.id]?.isDeepSeekSprite ? 58 : 31);
         const isPinnedInSeat = (a) =>
           !a.isWalking && (a.state === "working" || a.state === "thinking" || a.state === "sleeping" || a.state === "gaming" || a.state === "pc_gaming" || a.state === "stock_watching" || a.state === "restroom");
 
@@ -2652,17 +3242,18 @@
             const bLanding = b.isWalking && Math.hypot(b.targetX - b.x, b.targetY - b.y) < 85;
             if (aLanding || bLanding) continue;
 
+            const pairRadius = getAgentRadius(a) + getAgentRadius(b);
             let dx = b.x - a.x;
             let dy = b.y - a.y;
             let d = Math.hypot(dx, dy);
-            if (d < COLLISION_RADIUS) {
+            if (d < pairRadius) {
               if (d < 0.5) { dx = 1; dy = 0.4; d = Math.hypot(dx, dy); }
               const nx = dx / d;
               const ny = dy / d;
               // 加入切向侧滑分量 (-ny, nx)，迎面/擦肩时顺滑绕行，绝不原地顶牛卡死
               const tx = -ny * 0.65;
               const ty = nx * 0.65;
-              const push = Math.min(COLLISION_RADIUS - d, 75 * dt);
+              const push = Math.min(pairRadius - d, 95 * dt);
 
               if (isPinnedInSeat(a)) {
                 b.x += (nx + tx) * push;
@@ -2727,7 +3318,44 @@
           ref.bodyGroup.setAttribute("transform", `translate(0, ${bobY.toFixed(1)}) rotate(${tilt.toFixed(1)})`);
           ref.headGroup.setAttribute("transform", `translate(0, ${headOffsetY.toFixed(1)})`);
 
-          const isSeated = !agent.isWalking && (agent.state === "working" || agent.state === "thinking" || agent.state === "sleeping" || agent.state === "gaming" || agent.state === "pc_gaming" || agent.state === "stock_watching" || agent.state === "drinking_tea" || agent.state === "restroom");
+          if (ref.isDeepSeekSprite && ref.dsVideoEl && ref.dsFlipWrap && ref.dsForeignObj && ref.dsBackImg) {
+            const showBackPose = !agent.isWalking && agent.facing === "back";
+            if (showBackPose) {
+              ref.dsBackImg.setAttribute("opacity", "1");
+              ref.dsForeignObj.setAttribute("opacity", "0");
+              if (!ref.dsVideoEl.paused) ref.dsVideoEl.pause();
+              ref.dsFlipWrap.setAttribute("transform", "scale(1, 1)");
+            } else {
+              ref.dsBackImg.setAttribute("opacity", "0");
+              ref.dsForeignObj.setAttribute("opacity", "1");
+              let clipName = "idle";
+              if (agent.isWalking) {
+                clipName = "walk";
+              } else if (agent.state === "chatting") {
+                clipName = "chat";
+              } else if (agent.state === "wandering") {
+                clipName = "wander";
+              } else if (agent.state === "coffee") {
+                clipName = "coffee";
+              } else if (agent.state === "ordering_tea" || agent.state === "carrying_tea") {
+                clipName = "tea";
+              }
+              if (ref.dsCurrentClip !== clipName) {
+                ref.dsCurrentClip = clipName;
+                const nextSrc = window.location.protocol === "http:" || window.location.protocol === "https:"
+                  ? `${getHttpBase()}/assets/dsh-pet/${clipName}.webm`
+                  : `assets/dsh-pet/${clipName}.webm`;
+                ref.dsVideoEl.src = nextSrc;
+              }
+              if (ref.dsVideoEl.paused) ref.dsVideoEl.play().catch(() => {});
+              const dsFlip = agent.facing === "right" ? -1 : 1;
+              ref.dsFlipWrap.setAttribute("transform", dsFlip === -1 ? "scale(-1, 1)" : "scale(1, 1)");
+            }
+          }
+
+          const ownDesk = DESKS[agent.deskId] || computeDeskPos(agent.deskId);
+          const isOrderingAtDesk = !agent.isWalking && agent.state === "ordering_tea" && Math.hypot(agent.x - ownDesk.x, agent.y - (ownDesk.y + 18)) < 25;
+          const isSeated = !agent.isWalking && (agent.state === "working" || agent.state === "thinking" || agent.state === "sleeping" || agent.state === "gaming" || agent.state === "pc_gaming" || agent.state === "stock_watching" || agent.state === "drinking_tea" || agent.state === "restroom" || isOrderingAtDesk);
           // 动态层级：坐进工位/沙发时置于椅背与沙发靠背之后，起身走动/站立时移至所有椅子前景之上
           const targetLayer = isSeated ? agentsLayer : agentsWalkingLayer;
           if (ref.root.parentNode !== targetLayer) {
@@ -2786,20 +3414,21 @@
           ref.teaProp.setAttribute("opacity", carryTeaInHand ? 1 : 0);
 
           const isChattingStanding = agent.state === "chatting" && !agent.isWalking;
-          if (!isChattingStanding && agent.bubble && agent.bubbleTimer > 0) {
-            agent.bubbleTimer -= dt;
+          const isWorkingThinking = !agent.isWalking && (agent.state === "working" || agent.state === "thinking");
+          if (!isChattingStanding && agent.bubble && (agent.bubbleTimer > 0 || isWorkingThinking)) {
+            if (!isWorkingThinking) agent.bubbleTimer -= dt;
             const textWidth = Math.max(76, agent.bubble.length * 13 + 24);
-            // 坐工位工作/打游戏时，气泡偏移到屏幕右上方，绝不遮挡电脑屏幕和名牌
-            const onDesk = !agent.isWalking && (agent.state === "working" || agent.state === "thinking" || agent.state === "pc_gaming" || agent.state === "stock_watching");
-            const bubbleX = onDesk ? agent.x + 74 : agent.x;
+            // 坐工位工作/摸鱼时，气泡居中显示在显示器与工位名牌正上方，不遮挡屏幕和名字
+            const onDesk = !agent.isWalking && (agent.state === "working" || agent.state === "thinking" || agent.state === "pc_gaming" || agent.state === "stock_watching" || agent.state === "drinking_tea");
+            const bubbleX = agent.x;
             const bubbleY = insideRestroom
               ? 698
               : onDesk
-              ? agent.y - 12 + bobY
+              ? agent.y - 44 + bobY
               : agent.state === "gaming" && !agent.isWalking
               ? agent.y + 18 + bobY
               : agent.y + bobY;
-            ref.bubbleGroup.setAttribute("opacity", Math.min(1, agent.bubbleTimer * 2).toFixed(2));
+            ref.bubbleGroup.setAttribute("opacity", isWorkingThinking ? "1" : Math.min(1, agent.bubbleTimer * 2).toFixed(2));
             ref.bubbleGroup.setAttribute("transform", `translate(${bubbleX.toFixed(1)}, ${bubbleY.toFixed(1)})`);
             ref.bubbleRect.setAttribute("x", (-textWidth / 2).toFixed(1));
             ref.bubbleRect.setAttribute("width", textWidth.toFixed(1));
@@ -2894,6 +3523,15 @@
         restroomSidePanelEl.setAttribute("opacity", "1");
         restroomFeetEl.setAttribute("opacity", someoneRestroom ? "1" : "0");
         if (someoneRestroom) {
+          const isDSInRestroom = Boolean(restroomAgent && agentRefs[restroomAgent.id]?.isDeepSeekSprite);
+          restroomFeetEggplantEl.setAttribute("opacity", isDSInRestroom ? "0" : "1");
+          restroomFeetDeepseekEl.setAttribute("opacity", isDSInRestroom ? "1" : "0");
+          if (isDSInRestroom && restroomDsImgEl && !restroomDsImgEl.getAttribute("href")) {
+            const dsBackHref = window.location.protocol === "http:" || window.location.protocol === "https:"
+              ? `${getHttpBase()}/assets/dsh-pet/back.png`
+              : "assets/dsh-pet/back.png";
+            restroomDsImgEl.setAttribute("href", dsBackHref);
+          }
           const footTap = Math.sin(t * 4) * 1.2;
           restroomFeetEl.setAttribute("transform", `translate(0, ${footTap.toFixed(1)})`);
         }
@@ -2945,6 +3583,7 @@
         if (typeof msg.totalTokens === "number") {
           totalTokens = msg.totalTokens;
           tokenTotalEl.textContent = totalTokens.toLocaleString("en-US");
+          updateTodayHeatmapValue(totalTokens);
         }
         if (typeof msg.deskCount === "number" && msg.deskCount !== deskCount) {
           deskCount = msg.deskCount;
@@ -2968,6 +3607,10 @@
             local.screenTheme = remote.screenTheme || local.screenTheme;
             local.matchMode = remote.matchMode || local.matchMode;
             local.matchKeyword = remote.matchKeyword || "";
+            if (remote.avatarForm && remote.avatarForm !== local.avatarForm) {
+              local.avatarForm = remote.avatarForm;
+              applyAgentAvatarForm(local);
+            }
             if (typeof remote.deskId === "number" && remote.deskId !== local.deskId) {
               local.deskId = remote.deskId;
               const p = computeDeskPos(local.deskId);
@@ -3099,6 +3742,24 @@
         chairModal.addEventListener("click", (e) => {
           if (e.target === chairModal) closeChairModal();
         });
+        document.getElementById("state-modal-close-btn").addEventListener("click", closeAgentStateModal);
+        document.getElementById("state-modal-done-btn").addEventListener("click", closeAgentStateModal);
+        document.getElementById("state-modal-cfg-btn").addEventListener("click", () => {
+          const agent = AGENTS.find((a) => a.id === activeStateAgentId);
+          closeAgentStateModal();
+          if (agent) openChairModal(agent.deskId);
+        });
+        stateModalFormBtn.addEventListener("click", () => {
+          const agent = AGENTS.find((a) => a.id === activeStateAgentId);
+          if (!agent) return;
+          agent.avatarForm = agent.avatarForm === "deepseek" ? "eggplant" : "deepseek";
+          applyAgentAvatarForm(agent);
+          persistLayoutToBridge();
+          openAgentStateModal(agent);
+        });
+        agentStateModal.addEventListener("click", (e) => {
+          if (e.target === agentStateModal) closeAgentStateModal();
+        });
         cfgHarness.addEventListener("change", () => {
           populateDiscoveredSelect(cfgHarness.value, null, "");
         });
@@ -3137,11 +3798,15 @@
         });
 
         window.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && agentStateModal.classList.contains("open")) {
+            closeAgentStateModal();
+            return;
+          }
           if (e.key === "Escape" && chairModal.classList.contains("open")) {
             closeChairModal();
             return;
           }
-          if ((e.key === "h" || e.key === "H") && !chairModal.classList.contains("open")) {
+          if ((e.key === "h" || e.key === "H") && !chairModal.classList.contains("open") && !agentStateModal.classList.contains("open")) {
             const hidden = appEl.classList.contains("hide-hud") && appEl.classList.contains("hide-controls");
             setHudVisible(hidden);
             setControlsVisible(hidden);
@@ -3174,14 +3839,134 @@
         } catch {}
       }
 
+      const heatmapMonthsEl = document.getElementById("heatmap-months");
+      const heatmapGridEl = document.getElementById("heatmap-grid");
+      const heatmapTooltipEl = document.getElementById("heatmap-tooltip");
+      const heatmapCardEl = document.getElementById("heatmap-card");
+      let heatmapDaysData = {};
+
+      function fmtDateKey(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+
+      function renderHeatmap() {
+        if (!heatmapMonthsEl || !heatmapGridEl) return;
+        const WEEKS = 16;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        // 周一为第一行 (0..6 => 一..日)
+        const todayDow = (today.getDay() + 6) % 7;
+        const start = new Date(today);
+        start.setDate(today.getDate() - ((WEEKS - 1) * 7 + todayDow));
+
+        const cells = [];
+        let maxVal = 0;
+        for (let w = 0; w < WEEKS; w++) {
+          for (let r = 0; r < 7; r++) {
+            const d = new Date(start);
+            d.setDate(start.getDate() + w * 7 + r);
+            const key = fmtDateKey(d);
+            const isFuture = d.getTime() > today.getTime();
+            const val = isFuture ? 0 : (heatmapDaysData[key] || 0);
+            if (val > maxVal) maxVal = val;
+            cells.push({ w, r, d, key, val, isFuture });
+          }
+        }
+
+        // 顶部月份标签
+        heatmapMonthsEl.innerHTML = "";
+        heatmapMonthsEl.appendChild(document.createElement("div"));
+        let lastMonth = -1;
+        for (let w = 0; w < WEEKS; w++) {
+          const d = new Date(start);
+          d.setDate(start.getDate() + w * 7);
+          const mEl = document.createElement("div");
+          mEl.className = "heatmap-month-cell";
+          const m = d.getMonth() + 1;
+          if (m !== lastMonth) {
+            mEl.textContent = `${m}月`;
+            lastMonth = m;
+          }
+          heatmapMonthsEl.appendChild(mEl);
+        }
+
+        // 7 行 × 16 列网格（按行渲染，左侧带 一..日 标签）
+        const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
+        const levelOf = (v) => {
+          if (v <= 0) return 0;
+          const denom = Math.max(maxVal, 10000);
+          const ratio = v / denom;
+          if (ratio < 0.2) return 1;
+          if (ratio < 0.45) return 2;
+          if (ratio < 0.75) return 3;
+          return 4;
+        };
+
+        heatmapGridEl.innerHTML = "";
+        for (let r = 0; r < 7; r++) {
+          const lbl = document.createElement("div");
+          lbl.className = "heatmap-weekday";
+          lbl.textContent = weekdays[r];
+          heatmapGridEl.appendChild(lbl);
+
+          for (let w = 0; w < WEEKS; w++) {
+            const c = cells[w * 7 + r];
+            const cell = document.createElement("div");
+            cell.className = "heatmap-cell";
+            cell.dataset.level = String(c.isFuture ? 0 : levelOf(c.val));
+            if (c.isFuture) cell.style.opacity = "0.28";
+
+            cell.addEventListener("mouseenter", () => {
+              if (!heatmapTooltipEl || !heatmapCardEl) return;
+              const cr = cell.getBoundingClientRect();
+              const pr = heatmapCardEl.getBoundingClientRect();
+              heatmapTooltipEl.textContent = `${c.key} · ${c.val.toLocaleString("en-US")} Tokens`;
+              heatmapTooltipEl.style.opacity = "1";
+              const left = Math.min(pr.width - heatmapTooltipEl.offsetWidth - 6, Math.max(4, cr.left - pr.left - 30));
+              const top = Math.max(2, cr.top - pr.top - 26);
+              heatmapTooltipEl.style.left = `${left}px`;
+              heatmapTooltipEl.style.top = `${top}px`;
+            });
+            cell.addEventListener("mouseleave", () => {
+              if (heatmapTooltipEl) heatmapTooltipEl.style.opacity = "0";
+            });
+            heatmapGridEl.appendChild(cell);
+          }
+        }
+      }
+
+      function updateTodayHeatmapValue(tokens) {
+        const key = fmtDateKey(new Date());
+        if (tokens > (heatmapDaysData[key] || 0)) {
+          heatmapDaysData[key] = tokens;
+          renderHeatmap();
+        }
+      }
+
+      async function fetchHeatmap() {
+        try {
+          const res = await fetch(`${getHttpBase()}/api/heatmap?t=${Date.now()}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.days) {
+              heatmapDaysData = data.days;
+              renderHeatmap();
+            }
+          }
+        } catch {}
+      }
+
       rebuildDesks();
       syncAgentDom();
       buildMeituanRider();
       renderSidePanel();
+      renderHeatmap();
       updateFpsLabel();
       bindControls();
       connectBridge(false);
       loadGameAssets();
+      fetchHeatmap();
+      setInterval(fetchHeatmap, 30000);
       requestAnimationFrame(step);
     })();
   </script>

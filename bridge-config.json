@@ -3,7 +3,7 @@
   "pollIntervalMs": 500,
   "activeTimeoutSec": 35,
   "breakTimeoutSec": 75,
-  "deskCount": 6,
+  "deskCount": 13,
   "agents": [
     {
       "id": "antigravity",
@@ -14,7 +14,8 @@
       "scarf": "#ef4444",
       "screenTheme": "blue",
       "matchMode": "default",
-      "matchKeyword": ""
+      "matchKeyword": "",
+      "avatarForm": "eggplant"
     },
     {
       "id": "codex",
@@ -25,7 +26,8 @@
       "scarf": "#10b981",
       "screenTheme": "green",
       "matchMode": "default",
-      "matchKeyword": ""
+      "matchKeyword": "",
+      "avatarForm": "eggplant"
     },
     {
       "id": "deepseek",
@@ -36,7 +38,8 @@
       "scarf": "#06b6d4",
       "screenTheme": "teal",
       "matchMode": "default",
-      "matchKeyword": ""
+      "matchKeyword": "",
+      "avatarForm": "deepseek"
     },
     {
       "id": "claude-my68dhzo",
@@ -47,7 +50,8 @@
       "scarf": "#f97316",
       "screenTheme": "blue",
       "matchMode": "cwd",
-      "matchKeyword": "22-ai"
+      "matchKeyword": "22-ai",
+      "avatarForm": "eggplant"
     },
     {
       "id": "codex-my79rxnm",
@@ -58,7 +62,8 @@
       "scarf": "#8b5cf6",
       "screenTheme": "green",
       "matchMode": "cwd",
-      "matchKeyword": "p-2"
+      "matchKeyword": "p-2",
+      "avatarForm": "eggplant"
     },
     {
       "id": "codex-my79rzbm",
@@ -69,7 +74,32 @@
       "scarf": "#f97316",
       "screenTheme": "green",
       "matchMode": "cwd",
-      "matchKeyword": "p-2"
+      "matchKeyword": "p-2",
+      "avatarForm": "deepseek"
+    },
+    {
+      "id": "claude-auto-31-6",
+      "name": "Claude · 3-1",
+      "harness": "claude",
+      "isDefault": false,
+      "deskId": 6,
+      "scarf": "#ec4899",
+      "screenTheme": "blue",
+      "matchMode": "cwd",
+      "matchKeyword": "3-1",
+      "avatarForm": "eggplant"
+    },
+    {
+      "id": "deepseek-my7o5t7j",
+      "name": "DSH · 开关控制项目",
+      "harness": "deepseek",
+      "isDefault": false,
+      "deskId": 8,
+      "scarf": "#ef4444",
+      "screenTheme": "teal",
+      "matchMode": "cwd",
+      "matchKeyword": "开关控制项目",
+      "avatarForm": "eggplant"
     }
   ]
 }

@@ -23,6 +23,8 @@ const ACTIVE_TIMEOUT_MS = (config.activeTimeoutSec || 35) * 1000;
 const BREAK_TIMEOUT_MS = (config.breakTimeoutSec || 75) * 1000;
 
 const BREAK_STATES = ["coffee", "gaming", "pc_gaming", "stock_watching", "restroom", "chatting", "wandering", "ordering_tea", "sleeping"];
+const TEA_ORDER_COOLDOWN_MS = 90000;
+let lastTeaOrderMs = 0;
 let bridgeInitialized = false;
 let deskCount = Math.max(1, Number(config.deskCount) || 6);
 
@@ -47,6 +49,7 @@ function rebuildRosterFromConfig() {
       screenTheme: item.screenTheme || "blue",
       matchMode: item.matchMode || (item.isDefault ? "default" : "overflow"),
       matchKeyword: String(item.matchKeyword || ""),
+      avatarForm: item.avatarForm || (id === "deepseek" || (item.harness === "deepseek" && Boolean(item.isDefault)) ? "deepseek" : "eggplant"),
       state: prev ? prev.state : "sleeping",
       bubble: prev ? prev.bubble : "",
       lastActiveMs: prev ? prev.lastActiveMs : 0,
@@ -82,6 +85,7 @@ function saveConfigToDisk() {
       screenTheme: a.screenTheme,
       matchMode: a.matchMode,
       matchKeyword: a.matchKeyword,
+      avatarForm: a.avatarForm || "eggplant",
     })),
   };
   config = out;
@@ -190,6 +194,24 @@ function readNewLines(filePath, initialTailBytes = 16384) {
   return { lines, mtimeMs: st.mtimeMs };
 }
 
+function extractThinkingSnippet(raw, fallback = "思考中...") {
+  if (!raw) return fallback;
+  let text = "";
+  if (typeof raw === "string") {
+    text = raw;
+  } else if (Array.isArray(raw)) {
+    text = raw.map((item) => (typeof item === "string" ? item : item?.text || item?.thinking || "")).join(" ");
+  } else if (typeof raw === "object") {
+    text = raw.text || raw.thinking || raw.summary || "";
+  }
+  const clean = String(text)
+    .replace(/[*`#>\[\]]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!clean) return fallback;
+  return clean.length > 30 ? `${clean.slice(0, 30)}...` : clean;
+}
+
 function setAgentActivity(id, state, bubble, timestampMs = Date.now(), addTokens = 0) {
   const agent = agentStates[id];
   if (!agent) return;
@@ -265,30 +287,54 @@ function pollAntigravity() {
       }
 
       if (obj.type === "USER_INPUT") {
-        setAgentActivity(targetId, "thinking", "收到新指令，思考中...", ts, 0);
+        const promptSnippet = extractThinkingSnippet(obj.content || obj.text, "收到新指令，思考中...");
+        setAgentActivity(targetId, "thinking", promptSnippet, ts, 0);
       } else if (obj.type === "PLANNER_RESPONSE") {
+        const thinkSnippet = obj.thinking ? extractThinkingSnippet(obj.thinking, "") : "";
         if (Array.isArray(obj.tool_calls) && obj.tool_calls.length > 0) {
-          const tc = obj.tool_calls[0];
-          const toolName = tc?.name || tc?.function?.name || "tool";
-          // 如果主 Antigravity 调用了 invoke_subagent，同时激活对应的子 Agent 角色！
-          if (String(toolName).includes("invoke_subagent")) {
-            const subType = tc?.args?.TypeName || tc?.arguments?.TypeName || "";
-            const subId = resolveAgentForSession("antigravity", `ag:sub:${subType || dir.name}`, {
-              isSubagent: true,
-              subagentName: subType,
-            });
-            if (subId && subId !== targetId) {
-              setAgentActivity(subId, "working", `执行 ${subType || "子任务"}...`, ts, 0);
+          let focusText = "";
+          let summaryText = "";
+          let fileText = "";
+          let firstTool = "tool";
+
+          for (const tc of obj.tool_calls) {
+            const tName = tc?.name || tc?.function?.name || "tool";
+            if (firstTool === "tool") firstTool = tName;
+            let args = tc?.args || tc?.arguments || {};
+            if (typeof args === "string") {
+              try { args = JSON.parse(args); } catch { args = {}; }
+            }
+            if (String(tName).includes("update_focus") && args.focus) {
+              focusText = extractThinkingSnippet(args.focus, "");
+            } else if (args.toolSummary) {
+              summaryText = extractThinkingSnippet(args.toolSummary, "");
+            } else if (args.Path && !fileText) {
+              fileText = `${friendlyToolName(tName).replace("...", "")} ${path.basename(String(args.Path))}`;
+            }
+
+            // 如果主 Antigravity 调用了 invoke_subagent，同时激活对应的子 Agent 角色！
+            if (String(tName).includes("invoke_subagent")) {
+              const subType = args.TypeName || "";
+              const subId = resolveAgentForSession("antigravity", `ag:sub:${subType || dir.name}`, {
+                isSubagent: true,
+                subagentName: subType,
+              });
+              if (subId && subId !== targetId) {
+                setAgentActivity(subId, "working", `执行 ${subType || "子任务"}...`, ts, 0);
+              }
             }
           }
-          setAgentActivity(targetId, "working", friendlyToolName(toolName), ts, addTok);
+          const stepBubble = focusText || summaryText || thinkSnippet || fileText || friendlyToolName(firstTool);
+          setAgentActivity(targetId, "working", stepBubble, ts, addTok);
         } else if (obj.thinking && !obj.content) {
-          setAgentActivity(targetId, "thinking", "深度思考中...", ts, addTok);
+          setAgentActivity(targetId, "thinking", thinkSnippet || "深度思考中...", ts, addTok);
         } else {
-          setAgentActivity(targetId, "working", "正在组织回复...", ts, addTok);
+          setAgentActivity(targetId, "working", thinkSnippet || extractThinkingSnippet(obj.content, "正在组织回复..."), ts, addTok);
         }
       } else if (obj.type === "GENERIC") {
-        setAgentActivity(targetId, "working", "处理工具返回...", ts, 0);
+        // 保留上一步的思考/任务摘要，不再用“处理工具返回...”覆盖掉真实思考过程
+        const keepBubble = agentStates[targetId]?.bubble || "思考处理中...";
+        setAgentActivity(targetId, "working", keepBubble, ts, 0);
       }
     }
     tokenCountedFiles.add(logPath);
@@ -392,12 +438,14 @@ function pollCodex() {
           agentStates[targetId].bubble = "任务结束，歇会儿~";
         }
       } else if (pType === "reasoning") {
-        setAgentActivity(targetId, "thinking", "Codex 推理思考中...", ts, addTok);
+        const thinkSnippet = extractThinkingSnippet(obj.payload?.summary || obj.payload?.content || obj.payload?.text, "Codex 推理思考中...");
+        setAgentActivity(targetId, "thinking", thinkSnippet, ts, addTok);
       } else if (pType === "function_call" || pType === "custom_tool_call" || pType === "exec_command") {
         const name = obj.payload?.name || pType;
         setAgentActivity(targetId, "working", friendlyToolName(name), ts, addTok);
       } else if (pType === "agent_message" || pType === "item_completed") {
-        setAgentActivity(targetId, "working", "Codex 输出结果中...", ts, addTok);
+        const msgSnippet = extractThinkingSnippet(obj.payload?.message || obj.payload?.content, "Codex 输出结果中...");
+        setAgentActivity(targetId, "working", msgSnippet, ts, addTok);
       } else if (addTok > 0) {
         agentStates[targetId].tokensToday += addTok;
       }
@@ -466,9 +514,13 @@ function pollClaude() {
 
         if (obj.type === "assistant") {
           const content = obj.message?.content;
+          const thinkBlock = Array.isArray(content) ? content.find((c) => c.type === "thinking") : null;
+          const textBlock = Array.isArray(content) ? content.find((c) => c.type === "text") : null;
           const hasTool = Array.isArray(content) && content.some((c) => c.type === "tool_use");
           const toolName = hasTool ? content.find((c) => c.type === "tool_use")?.name : "";
-          setAgentActivity(targetId, hasTool ? "working" : "thinking", hasTool ? friendlyToolName(toolName) : "思考回复中...", ts, addTok);
+          const thinkText = thinkBlock ? extractThinkingSnippet(thinkBlock.thinking, "") : "";
+          const bubbleText = thinkText || (hasTool ? friendlyToolName(toolName) : extractThinkingSnippet(textBlock?.text, "思考回复中..."));
+          setAgentActivity(targetId, hasTool ? "working" : "thinking", bubbleText, ts, addTok);
         } else if (obj.type === "user") {
           setAgentActivity(targetId, "thinking", "收到新任务...", ts, 0);
         }
@@ -557,10 +609,11 @@ function pollDeepSeekHarness() {
       dshOpenFiles.add(f.full);
       openByAgent.add(targetId);
       dshQuickPulseByAgent.delete(targetId);
+      const dshThink = extractThinkingSnippet(rows.thinking?.val || rows.reasoning?.val || rows.status?.val, "");
       setAgentActivity(
         targetId,
         stepKind === "start" ? "working" : "thinking",
-        title ? `${title.slice(0, 14)}...` : `${model} 处理中...`,
+        dshThink || (title ? `${title.slice(0, 14)}...` : `${model} 思考中...`),
         Date.now(),
         0
       );
@@ -626,23 +679,31 @@ function updateIdleTransitions() {
             s !== agent.state &&
             !(s === "gaming" && gamingCount >= 2) &&
             !(s === "restroom" && restroomCount >= 1) &&
-            !(s === "ordering_tea" && allAgents.some((o) => o.state === "ordering_tea"))
+            !(
+              s === "ordering_tea" &&
+              (agent.id === "deepseek" ||
+                agent.harness === "deepseek" ||
+                now - lastTeaOrderMs < TEA_ORDER_COOLDOWN_MS ||
+                allAgents.some((o) => o.state === "ordering_tea" || o.state === "carrying_tea" || o.state === "drinking_tea"))
+            )
         );
         let next = pool[Math.floor(Math.random() * pool.length)] || "wandering";
+        if (next === "ordering_tea") lastTeaOrderMs = now;
 
         if (agent.state === "gaming") gamingCount = Math.max(0, gamingCount - 1);
         if (agent.state === "restroom") restroomCount = Math.max(0, restroomCount - 1);
 
         const chatGibberish = ["%……*&%&￥", "#@!~*?&%", "&$#*@!~", "?!%#*@&", "@#￥%&*!"];
+        const isDeepSeek = (a) => a && (a.avatarForm === "deepseek" || a.id === "deepseek" || a.harness === "deepseek");
+        const pickBreakBubble = (a, stateName) => {
+          if (stateName === "sleeping") return "";
+          if (stateName === "ordering_tea") return "点杯珍珠奶茶~";
+          if (isDeepSeek(a) && Math.random() < 0.6) return "用户你好，我是claude";
+          if (stateName === "chatting") return chatGibberish[Math.floor(Math.random() * chatGibberish.length)];
+          return "摸会儿鱼换换脑子~";
+        };
         agent.state = next;
-        agent.bubble =
-          next === "sleeping"
-            ? ""
-            : next === "chatting"
-            ? chatGibberish[Math.floor(Math.random() * chatGibberish.length)]
-            : next === "ordering_tea"
-            ? "点杯珍珠奶茶~"
-            : "摸会儿鱼换换脑子~";
+        agent.bubble = pickBreakBubble(agent, next);
         agent.nextBreakSwitchMs = now + 18000 + Math.floor(Math.random() * 16000);
 
         if (next === "gaming") gamingCount++;
@@ -661,7 +722,7 @@ function updateIdleTransitions() {
             if (partner.state === "gaming") gamingCount = Math.max(0, gamingCount - 1);
             if (partner.state === "restroom") restroomCount = Math.max(0, restroomCount - 1);
             partner.state = "chatting";
-            partner.bubble = chatGibberish[Math.floor(Math.random() * chatGibberish.length)];
+            partner.bubble = pickBreakBubble(partner, "chatting");
             partner.nextBreakSwitchMs = agent.nextBreakSwitchMs;
           } else {
             next = "wandering";
@@ -851,6 +912,115 @@ function readJsonBody(req) {
   });
 }
 
+function formatLocalDateKey(ms) {
+  const d = new Date(ms);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+let heatmapCache = { at: 0, days: {} };
+
+function getHeatmapData() {
+  const now = Date.now();
+  const todayKey = formatLocalDateKey(now);
+  if (now - heatmapCache.at > 60000) {
+    const days = {};
+    const cutoffMs = now - 130 * 86400 * 1000;
+    const addDay = (dateKey, amount) => {
+      if (!dateKey || amount <= 0) return;
+      days[dateKey] = (days[dateKey] || 0) + Math.round(amount);
+    };
+
+    // 1. Codex: ~/.codex/sessions/YYYY/MM/DD/*.jsonl
+    try {
+      const codexBase = path.join(HOME, ".codex", "sessions");
+      if (fs.existsSync(codexBase)) {
+        for (const y of fs.readdirSync(codexBase)) {
+          const yDir = path.join(codexBase, y);
+          if (!/^\d{4}$/.test(y)) continue;
+          for (const m of fs.readdirSync(yDir)) {
+            const mDir = path.join(yDir, m);
+            if (!/^\d{2}$/.test(m)) continue;
+            for (const d of fs.readdirSync(mDir)) {
+              if (!/^\d{2}$/.test(d)) continue;
+              const dateKey = `${y}-${m}-${d}`;
+              const dayMs = Date.parse(`${dateKey}T00:00:00`);
+              if (Number.isNaN(dayMs) || dayMs < cutoffMs) continue;
+              const dDir = path.join(mDir, d);
+              try {
+                const jsonls = fs.readdirSync(dDir).filter((f) => f.endsWith(".jsonl"));
+                for (const jf of jsonls) {
+                  const st = safeStat(path.join(dDir, jf));
+                  if (st) addDay(dateKey, Math.max(500, Math.round(st.size / 12)));
+                }
+              } catch {}
+            }
+          }
+        }
+      }
+    } catch {}
+
+    // 2. Claude Code: ~/.claude/projects/*/*.jsonl
+    try {
+      const projBase = path.join(HOME, ".claude", "projects");
+      if (fs.existsSync(projBase)) {
+        for (const p of fs.readdirSync(projBase, { withFileTypes: true })) {
+          if (!p.isDirectory()) continue;
+          const pDir = path.join(projBase, p.name);
+          try {
+            for (const f of fs.readdirSync(pDir)) {
+              if (!f.endsWith(".jsonl")) continue;
+              const st = safeStat(path.join(pDir, f));
+              if (st && st.mtimeMs >= cutoffMs) {
+                addDay(formatLocalDateKey(st.mtimeMs), Math.max(400, Math.round(st.size / 15)));
+              }
+            }
+          } catch {}
+        }
+      }
+    } catch {}
+
+    // 3. DeepSeek Harness: ~/.dsh/storages/session_projcache/sessions/*.json
+    try {
+      const dshBase = path.join(HOME, ".dsh", "storages", "session_projcache", "sessions");
+      if (fs.existsSync(dshBase)) {
+        for (const f of fs.readdirSync(dshBase)) {
+          if (!f.endsWith(".json")) continue;
+          const st = safeStat(path.join(dshBase, f));
+          if (st && st.mtimeMs >= cutoffMs) {
+            addDay(formatLocalDateKey(st.mtimeMs), Math.max(500, Math.round(st.size / 8)));
+          }
+        }
+      }
+    } catch {}
+
+    // 4. Antigravity: ~/.gemini/antigravity/conversations/*.pb
+    try {
+      const agyBase = path.join(HOME, ".gemini", "antigravity", "conversations");
+      if (fs.existsSync(agyBase)) {
+        for (const f of fs.readdirSync(agyBase)) {
+          if (!f.endsWith(".pb")) continue;
+          const st = safeStat(path.join(agyBase, f));
+          if (st && st.mtimeMs >= cutoffMs) {
+            addDay(formatLocalDateKey(st.mtimeMs), Math.max(800, Math.round(st.size / 10)));
+          }
+        }
+      }
+    } catch {}
+
+    heatmapCache = { at: now, days };
+  }
+
+  const daysOut = { ...heatmapCache.days };
+  const liveTodayTokens = Object.values(agentStates).reduce((sum, a) => sum + (a.tokensToday || 0), 0);
+  if (liveTodayTokens > 0) {
+    daysOut[todayKey] = Math.max(daysOut[todayKey] || 0, liveTodayTokens);
+  }
+  return { ok: true, today: todayKey, todayTokens: liveTodayTokens, days: daysOut };
+}
+
 const server = http.createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -916,11 +1086,18 @@ const server = http.createServer(async (req, res) => {
     const assetsRoot = path.resolve(__dirname, "assets");
     if (full.startsWith(assetsRoot) && fs.existsSync(full) && fs.statSync(full).isFile()) {
       const ext = path.extname(full).toLowerCase();
-      const mime = { ".gif": "image/gif", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" }[ext] || "application/octet-stream";
+      const mime = { ".gif": "image/gif", ".webp": "image/webp", ".webm": "video/webm", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" }[ext] || "application/octet-stream";
       res.writeHead(200, { "Content-Type": mime, "Cache-Control": "public, max-age=60" });
       fs.createReadStream(full).pipe(res);
       return;
     }
+  }
+
+  // 调用热力图数据（近 120 天多 Harness 调用活跃度汇总）
+  if (req.method === "GET" && reqPath === "/api/heatmap") {
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(getHeatmapData()));
+    return;
   }
 
   // 自动拉取各 Harness 下已发现的子 Agent / 预设 / 近期项目列表
@@ -955,7 +1132,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && reqPath === "/event") {
     try {
       const evt = await readJsonBody(req);
-      const id = String(evt.agentId || evt.id || evt.harness || "deepseek").toLowerCase();
+      const rawId = String(evt.agentId || evt.id || evt.harness || "deepseek");
+      const target = agentStates[rawId] || agentStates[rawId.toLowerCase()];
       const statusMap = {
         coding: "working",
         tool_use: "working",
@@ -967,6 +1145,8 @@ const server = http.createServer(async (req, res) => {
         coffee: "coffee",
         gaming: "gaming",
         pc_gaming: "pc_gaming",
+        stock_watching: "stock_watching",
+        ordering_tea: "ordering_tea",
         wandering: "wandering",
         treadmill: "gaming",
         restroom: "restroom",
@@ -975,9 +1155,16 @@ const server = http.createServer(async (req, res) => {
       const mapped = statusMap[String(evt.status || "working").toLowerCase()] || "working";
       const tokens = (Number(evt.tokens?.input) || 0) + (Number(evt.tokens?.output) || 0) + (Number(evt.tokens) || 0);
 
-      if (agentStates[id]) {
-        setAgentActivity(id, mapped, evt.bubble || evt.detail || "", Date.now(), tokens);
-        agentStates[id].source = "http";
+      if (target) {
+        if (mapped === "working" || mapped === "thinking") {
+          setAgentActivity(target.id, mapped, evt.bubble || evt.detail || "", Date.now(), tokens);
+        } else {
+          target.state = mapped;
+          target.bubble = evt.bubble || evt.detail || "";
+          target.lastActiveMs = Date.now() - BREAK_TIMEOUT_MS - 1000;
+          target.nextBreakSwitchMs = Date.now() + 25000;
+        }
+        target.source = "http";
       }
       broadcastState(true);
       res.writeHead(200, { "Content-Type": "application/json" });
@@ -1021,6 +1208,157 @@ server.on("upgrade", (req, socket) => {
   socket.on("error", () => wsClients.delete(socket));
 });
 
+function autoPopulateTodayActiveAgents() {
+  const existing = Object.values(agentStates);
+  const occupiedDesks = new Set(existing.map((a) => a.deskId));
+  const freeDeskIds = [];
+  for (let d = 0; d < deskCount; d++) {
+    if (!occupiedDesks.has(d)) freeDeskIds.push(d);
+  }
+  if (freeDeskIds.length === 0) return;
+
+  const hasMatch = (harness, kw) => {
+    const low = kw.toLowerCase();
+    return Object.values(agentStates).some(
+      (a) => a.harness === harness && a.matchMode === "cwd" && String(a.matchKeyword || "").toLowerCase() === low
+    );
+  };
+
+  const candidates = [];
+  const seenKey = new Set();
+  const pushCandidate = (harness, name, kw, mtimeMs) => {
+    if (!kw) return;
+    const key = `${harness}:${kw.toLowerCase()}`;
+    if (seenKey.has(key) || hasMatch(harness, kw)) return;
+    seenKey.add(key);
+    candidates.push({ harness, name, kw, mtimeMs });
+  };
+
+  // 1. Codex 今日有消耗记录的项目
+  try {
+    const now = new Date();
+    const todayDir = path.join(
+      HOME, ".codex", "sessions",
+      String(now.getFullYear()),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0")
+    );
+    if (fs.existsSync(todayDir)) {
+      const files = fs.readdirSync(todayDir)
+        .filter((f) => f.endsWith(".jsonl"))
+        .map((f) => ({ full: path.join(todayDir, f), st: safeStat(path.join(todayDir, f)) }))
+        .filter((x) => x.st && isToday(x.st.mtimeMs));
+      for (const f of files) {
+        const meta = getCodexSessionMeta(f.full);
+        const folder = path.basename(meta.cwd || "");
+        if (!folder) continue;
+        // 检查文件尾部是否有 token 消耗记录
+        const size = f.st.size;
+        const start = Math.max(0, size - 32768);
+        const fd = fs.openSync(f.full, "r");
+        const buf = Buffer.alloc(size - start);
+        fs.readSync(fd, buf, 0, buf.length, start);
+        fs.closeSync(fd);
+        const tail = buf.toString("utf8");
+        if (tail.includes("token_count") || tail.includes("token_usage_record") || tail.includes("input_tokens")) {
+          pushCandidate("codex", `Codex · ${folder}`, folder, f.st.mtimeMs);
+        }
+      }
+    }
+  } catch {}
+
+  // 2. Claude Code 今日有消耗记录的项目
+  try {
+    const projectsDir = path.join(HOME, ".claude", "projects");
+    if (fs.existsSync(projectsDir)) {
+      const dirs = fs.readdirSync(projectsDir, { withFileTypes: true }).filter((e) => e.isDirectory());
+      for (const d of dirs) {
+        const fullDir = path.join(projectsDir, d.name);
+        const jsonls = fs.readdirSync(fullDir)
+          .filter((f) => f.endsWith(".jsonl"))
+          .map((f) => ({ full: path.join(fullDir, f), st: safeStat(path.join(fullDir, f)) }))
+          .filter((x) => x.st && isToday(x.st.mtimeMs));
+        for (const jf of jsonls) {
+          const size = jf.st.size;
+          const start = Math.max(0, size - 32768);
+          const fd = fs.openSync(jf.full, "r");
+          const buf = Buffer.alloc(size - start);
+          fs.readSync(fd, buf, 0, buf.length, start);
+          fs.closeSync(fd);
+          const tail = buf.toString("utf8");
+          if (tail.includes("input_tokens") || tail.includes("output_tokens")) {
+            const shortName = d.name.split("-").slice(-2).join("-") || d.name;
+            pushCandidate("claude", `Claude · ${shortName}`, shortName, jf.st.mtimeMs);
+            break;
+          }
+        }
+      }
+    }
+  } catch {}
+
+  // 3. DeepSeek Harness 今日有消耗记录的项目/Bot
+  try {
+    const cacheDir = path.join(HOME, ".dsh", "storages", "session_projcache", "sessions");
+    if (fs.existsSync(cacheDir)) {
+      const files = fs.readdirSync(cacheDir)
+        .filter((f) => f.endsWith(".json"))
+        .map((f) => ({ full: path.join(cacheDir, f), st: safeStat(path.join(cacheDir, f)) }))
+        .filter((x) => x.st && isToday(x.st.mtimeMs));
+      for (const f of files) {
+        try {
+          const obj = JSON.parse(fs.readFileSync(f.full, "utf8"));
+          const rows = obj?.record?.rows || {};
+          const cwd = obj?.record?.identity?.cwd || rows.workingDirectory?.val || "";
+          const folder = path.basename(cwd);
+          const turns = Number(rows.turnCount?.val) || 0;
+          const tok = Number(rows.totalTokens?.val) || Number(rows.tokens?.val) || Number(rows.tokenUsage?.val) || 0;
+          if (folder && (turns > 0 || tok > 0)) {
+            pushCandidate("deepseek", `DSH · ${folder}`, folder, f.st.mtimeMs);
+          }
+        } catch {}
+      }
+    }
+  } catch {}
+
+  if (candidates.length === 0) return;
+
+  // 按最近活跃时间倒序，优先填充空余工位，绝不超过 deskCount 上限
+  candidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  const SCARFS = ["#ef4444", "#10b981", "#06b6d4", "#facc15", "#8b5cf6", "#f97316", "#ec4899", "#3b82f6"];
+  const THEMES = { antigravity: "blue", codex: "green", deepseek: "teal", claude: "blue" };
+
+  let added = 0;
+  for (const c of candidates) {
+    if (freeDeskIds.length === 0) break;
+    const deskId = freeDeskIds.shift();
+    const slug = c.kw.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 8) || Date.now().toString(36);
+    const id = `${c.harness}-auto-${slug}-${deskId}`;
+    agentStates[id] = {
+      id,
+      name: c.name,
+      harness: c.harness,
+      isDefault: false,
+      deskId,
+      scarf: SCARFS[deskId % SCARFS.length],
+      screenTheme: THEMES[c.harness] || "blue",
+      matchMode: "cwd",
+      matchKeyword: c.kw,
+      state: "sleeping",
+      bubble: "",
+      lastActiveMs: 0,
+      nextBreakSwitchMs: 0,
+      tokensToday: 0,
+      source: "idle",
+    };
+    added++;
+  }
+
+  if (added > 0) {
+    saveConfigToDisk();
+    console.log(`[Bridge] Auto-populated ${added} active agent(s) from today's usage (max desks: ${deskCount}).`);
+  }
+}
+
 function tick() {
   pollAntigravity();
   pollCodex();
@@ -1033,6 +1371,7 @@ function tick() {
 
 server.listen(PORT, "127.0.0.1", () => {
   console.log(`[Agent Office Bridge] Running at http://127.0.0.1:${PORT} (Office: http://127.0.0.1:${PORT}/office)`);
+  autoPopulateTodayActiveAgents();
   tick();
   setInterval(tick, POLL_MS);
 });
