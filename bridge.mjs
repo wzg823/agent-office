@@ -22,7 +22,7 @@ const POLL_MS = config.pollIntervalMs || 500;
 const ACTIVE_TIMEOUT_MS = (config.activeTimeoutSec || 35) * 1000;
 const BREAK_TIMEOUT_MS = (config.breakTimeoutSec || 75) * 1000;
 
-const BREAK_STATES = ["coffee", "gaming", "pc_gaming", "restroom", "chatting", "wandering", "sleeping"];
+const BREAK_STATES = ["coffee", "gaming", "pc_gaming", "stock_watching", "restroom", "chatting", "wandering", "ordering_tea", "sleeping"];
 let bridgeInitialized = false;
 let deskCount = Math.max(1, Number(config.deskCount) || 6);
 
@@ -588,7 +588,7 @@ function pollDeepSeekHarness() {
 
     if ((closedByAgent.has(agent.id) || pulseUntil > 0) && agent.source !== "http" && (agent.state === "working" || agent.state === "thinking")) {
       dshQuickPulseByAgent.delete(agent.id);
-      const restStates = ["sleeping", "coffee", "gaming", "pc_gaming", "wandering"];
+      const restStates = ["sleeping", "coffee", "gaming", "pc_gaming", "stock_watching", "wandering"];
       agent.state = restStates[Math.floor(Math.random() * restStates.length)];
       agent.bubble = agent.state === "sleeping" ? "" : "任务结束了，歇会儿~";
       agent.lastActiveMs = Date.now() - ACTIVE_TIMEOUT_MS - 1000;
@@ -625,7 +625,8 @@ function updateIdleTransitions() {
           (s) =>
             s !== agent.state &&
             !(s === "gaming" && gamingCount >= 2) &&
-            !(s === "restroom" && restroomCount >= 1)
+            !(s === "restroom" && restroomCount >= 1) &&
+            !(s === "ordering_tea" && allAgents.some((o) => o.state === "ordering_tea"))
         );
         let next = pool[Math.floor(Math.random() * pool.length)] || "wandering";
 
@@ -639,6 +640,8 @@ function updateIdleTransitions() {
             ? ""
             : next === "chatting"
             ? chatGibberish[Math.floor(Math.random() * chatGibberish.length)]
+            : next === "ordering_tea"
+            ? "点杯珍珠奶茶~"
             : "摸会儿鱼换换脑子~";
         agent.nextBreakSwitchMs = now + 18000 + Math.floor(Math.random() * 16000);
 

@@ -1037,6 +1037,8 @@
 
     <div class="demo-bar" id="demo-bar">
       <button class="demo-btn primary" data-action="add-desk">+ 新增办公桌</button>
+      <button class="demo-btn" data-action="order-tea">点杯奶茶</button>
+      <button class="demo-btn" data-action="watch-stocks">看股票</button>
       <button class="demo-btn active" data-action="toggle-live">真实连接：开</button>
       <button class="demo-btn active" data-action="auto">自动演示：开</button>
       <button class="demo-btn" data-action="work-all">全员开工</button>
@@ -1136,7 +1138,11 @@
         coffee: { label: "喝咖啡", pill: "", bubbles: ["续一杯冰美式", "咖啡真香"] },
         gaming: { label: "电视开黑", pill: "chatting", bubbles: ["这把必赢！", "来双排开黑", "哎呀掉坑里了", "通关啦！"] },
         pc_gaming: { label: "电脑摸鱼", pill: "chatting", bubbles: ["偷偷打把游戏", "老板不在玩两分钟", "这波操作如何", "带带我！"] },
+        stock_watching: { label: "看股票中", pill: "chatting", bubbles: ["今天大盘红了吗", "加仓还是止损？", "这根大阳线稳了！", "别慌，格局打开"] },
         wandering: { label: "闲逛中", pill: "", bubbles: ["活动一下筋骨", "看看大家在忙啥", "伸个懒腰~", "溜达溜达"] },
+        ordering_tea: { label: "点奶茶中", pill: "chatting", bubbles: ["点杯珍珠奶茶~", "加一份黑糖波霸！", "看看外卖到哪了"] },
+        carrying_tea: { label: "取外卖中", pill: "chatting", bubbles: ["拿到外卖啦！", "去放办公桌上~"] },
+        drinking_tea: { label: "喝奶茶中", pill: "chatting", bubbles: ["珍珠真Q弹~", "快乐续命水！", "吸溜一口奶茶"] },
         restroom: { label: "洗手间", pill: "", bubbles: ["带薪摸鱼中...", "刷会儿手机..."] },
       };
 
@@ -1197,6 +1203,8 @@
           breakUntil: 0,
           wanderPauseUntil: 0,
           chatSlotIdx: -1,
+          hasTea: false,
+          teaExpiresAt: 0,
         };
       }
 
@@ -1347,6 +1355,107 @@
           el("rect", { x: -24, y: 5, width: 42, height: 3.5, rx: 1.5, fill: "rgba(255,255,255,0.75)" }, codeLines);
           el("rect", { x: -34, y: 13, width: 26, height: 3.5, rx: 1.5, fill: "rgba(255,255,255,0.5)" }, codeLines);
 
+          // 摸鱼看股票：通达信经典纯黑+红框+红青K线+VOL+MACD+右侧行情栏（86x46 屏幕区域内）
+          const stockChart = el("g", { opacity: 0 }, monitor);
+          // 顶部行情条与红框分割线
+          el("line", { x1: -43, y1: -15, x2: 20, y2: -15, stroke: "#991b1b", "stroke-width": "0.55" }, stockChart);
+          el("line", { x1: 20, y1: -19, x2: 20, y2: 27, stroke: "#991b1b", "stroke-width": "0.6" }, stockChart);
+          el("line", { x1: 12, y1: -15, x2: 12, y2: 27, stroke: "#991b1b", "stroke-width": "0.5" }, stockChart);
+          el("line", { x1: -43, y1: 6, x2: 20, y2: 6, stroke: "#991b1b", "stroke-width": "0.55" }, stockChart);
+          el("line", { x1: -43, y1: 16.5, x2: 20, y2: 16.5, stroke: "#991b1b", "stroke-width": "0.55" }, stockChart);
+          el("line", { x1: 20, y1: 15.5, x2: 43, y2: 15.5, stroke: "#991b1b", "stroke-width": "0.55" }, stockChart);
+
+          // 极淡虚线网格（主图）
+          [-9, -3, 3].forEach((gy) => {
+            el("line", { x1: -42, y1: gy, x2: 12, y2: gy, stroke: "#3f1d1d", "stroke-width": "0.4", "stroke-dasharray": "1.2 1.2" }, stockChart);
+          });
+
+          // 左上角指标文字色条 (MA5 白 / MA10 黄 / MA20 紫 / MA60 绿)
+          const stockPulseDot = el("circle", { cx: -40.5, cy: -17, r: 0.9, fill: "#ef4444" }, stockChart);
+          el("text", { x: -38.5, y: -16, "font-size": "2.9", "font-family": "monospace", fill: "#e2e8f0" }, stockChart).textContent = "上证指数";
+          el("line", { x1: -22, y1: -17, x2: -17, y2: -17, stroke: "#f8fafc", "stroke-width": "0.8" }, stockChart);
+          el("line", { x1: -15, y1: -17, x2: -10, y2: -17, stroke: "#facc15", "stroke-width": "0.8" }, stockChart);
+          el("line", { x1: -8, y1: -17, x2: -3, y2: -17, stroke: "#e879f9", "stroke-width": "0.8" }, stockChart);
+          el("line", { x1: -1, y1: -17, x2: 4, y2: -17, stroke: "#22c55e", "stroke-width": "0.8" }, stockChart);
+          const stockPctText = el("text", { x: 18.8, y: -16, "text-anchor": "end", "font-size": "2.8", "font-weight": "700", "font-family": "monospace", fill: "#ef4444" }, stockChart);
+          stockPctText.textContent = "+0.86%";
+
+          // 中间价格刻度文字 (红字)
+          [
+            { y: -10, label: "1687" },
+            { y: -3, label: "1667" },
+            { y: 4, label: "1647" },
+          ].forEach((tk) => {
+            el("text", { x: 12.8, y: tk.y, "font-size": "2.4", "font-family": "monospace", fill: "#ef4444" }, stockChart).textContent = tk.label;
+          });
+
+          // MACD 零轴虚线
+          el("line", { x1: -42, y1: 21.8, x2: 12, y2: 21.8, stroke: "#475569", "stroke-width": "0.4", "stroke-dasharray": "1 1" }, stockChart);
+
+          const stockCandles = [];
+          const stockData = [];
+          let prevClose = 0.52;
+          for (let c = 0; c < 26; c++) {
+            const open = prevClose;
+            const delta = (Math.random() - 0.48) * 0.28;
+            const close = Math.max(0.08, Math.min(0.92, open + delta));
+            const high = Math.min(0.98, Math.max(open, close) + Math.random() * 0.12);
+            const low = Math.max(0.02, Math.min(open, close) - Math.random() * 0.12);
+            const vol = Math.min(1, Math.max(0.18, Math.abs(delta) * 4.2 + Math.random() * 0.42));
+            const macd = Math.sin(c * 0.45) * 0.7 + (close - open) * 1.8;
+            prevClose = close;
+            stockData.push({ open, close, high, low, vol, macd });
+            const cx = -40.5 + c * 2.02;
+            const wick = el("line", { x1: cx, x2: cx, y1: 0, y2: 0, "stroke-width": "0.55" }, stockChart);
+            const body = el("rect", { x: cx - 0.7, y: 0, width: 1.4, height: 1.4 }, stockChart);
+            const volBar = el("rect", { x: cx - 0.7, y: 10, width: 1.4, height: 4 }, stockChart);
+            const macdBar = el("rect", { x: cx - 0.45, y: 21.8, width: 0.9, height: 2 }, stockChart);
+            stockCandles.push({ wick, body, volBar, macdBar, cx });
+          }
+
+          // 主图 MA5(白) / MA10(黄) / MA20(洋红) + VOL 均线 + MACD 曲线
+          const stockMa5Line = el("polyline", { fill: "none", stroke: "#f8fafc", "stroke-width": "0.55", "stroke-linejoin": "round", points: "" }, stockChart);
+          const stockMa10Line = el("polyline", { fill: "none", stroke: "#facc15", "stroke-width": "0.55", "stroke-linejoin": "round", points: "" }, stockChart);
+          const stockMa20Line = el("polyline", { fill: "none", stroke: "#e879f9", "stroke-width": "0.55", "stroke-linejoin": "round", points: "" }, stockChart);
+          const stockVolMaLine = el("polyline", { fill: "none", stroke: "#facc15", "stroke-width": "0.5", "stroke-linejoin": "round", points: "" }, stockChart);
+          const stockMacdLine = el("polyline", { fill: "none", stroke: "#f8fafc", "stroke-width": "0.5", "stroke-linejoin": "round", points: "" }, stockChart);
+
+          // 现价虚线 + 紫色当前价标签（还原通达信右侧紫底白字）
+          const stockPriceLine = el("line", { x1: -42, y1: 0, x2: 12, y2: 0, stroke: "#a855f7", "stroke-width": "0.45", "stroke-dasharray": "1.2 1.2", opacity: "0.85" }, stockChart);
+          const stockPricePill = el("rect", { x: 12.2, y: -2, width: 7.5, height: 3.8, fill: "#7e22ce" }, stockChart);
+          const stockPriceText = el("text", { x: 16, y: 0.8, "text-anchor": "middle", "font-size": "2.4", "font-weight": "700", "font-family": "monospace", fill: "#ffffff" }, stockChart);
+          stockPriceText.textContent = "1668";
+
+          // 右侧行情信息面板 (x: 20..43)
+          el("text", { x: 21.5, y: -15.8, "font-size": "2.9", "font-weight": "700", "font-family": "monospace", fill: "#facc15" }, stockChart).textContent = "999999 上证";
+          el("line", { x1: 20, y1: -14.2, x2: 43, y2: -14.2, stroke: "#991b1b", "stroke-width": "0.45" }, stockChart);
+          const stockRightVals = [];
+          const sampleNums = ["1692.8", "1685.4", "1672.1", "+1.28%", "4592万", "23.5亿", "1.98%", "319", "480"];
+          for (let r = 0; r < 9; r++) {
+            const ry = -12 + r * 3;
+            el("rect", { x: 21.2, y: ry, width: 8.5, height: 1.3, fill: "#64748b", opacity: "0.7" }, stockChart);
+            const valText = el("text", { x: 41.8, y: ry + 1.3, "text-anchor": "end", "font-size": "2.1", "font-family": "monospace", fill: "#cbd5e1", opacity: "0.85" }, stockChart);
+            valText.textContent = sampleNums[r];
+            stockRightVals.push(valText);
+          }
+          // 右下角迷你分时白线
+          el("line", { x1: 21, y1: 21, x2: 42, y2: 21, stroke: "#3f1d1d", "stroke-width": "0.4", "stroke-dasharray": "1 1" }, stockChart);
+          const stockMiniIntraday = el("polyline", { fill: "none", stroke: "#f8fafc", "stroke-width": "0.65", points: "21,23 24,20 27,21.5 30,18.5 33,19.5 36,17.8 39,19.2 42,18" }, stockChart);
+
+          // 桌面左上角大杯珍珠奶茶（修长高杯身，比咖啡杯大一圈）
+          const deskTeaCup = el("g", { transform: "translate(-76, -15)", opacity: 0 }, g);
+          el("ellipse", { cx: 0, cy: 14, rx: 7.5, ry: 2.6, fill: "rgba(15,23,42,0.12)" }, deskTeaCup);
+          el("path", { d: "M-7.5 -10 L-5.2 13 Q0 15.5 5.2 13 L7.5 -10 Z", fill: "#e6b88a", stroke: "#cbd5e1", "stroke-width": "0.9" }, deskTeaCup);
+          el("ellipse", { cx: 0, cy: -10, rx: 7.5, ry: 2.8, fill: "#ffffff", stroke: "#e2e8f0", "stroke-width": "0.6" }, deskTeaCup);
+          // 底部黑糖珍珠
+          el("circle", { cx: -2.4, cy: 10.2, r: 1.4, fill: "#3b1d0e" }, deskTeaCup);
+          el("circle", { cx: 0.4, cy: 11.2, r: 1.4, fill: "#3b1d0e" }, deskTeaCup);
+          el("circle", { cx: 2.8, cy: 10, r: 1.4, fill: "#3b1d0e" }, deskTeaCup);
+          el("circle", { cx: -1.1, cy: 8.2, r: 1.3, fill: "#3b1d0e" }, deskTeaCup);
+          el("circle", { cx: 1.7, cy: 7.8, r: 1.3, fill: "#3b1d0e" }, deskTeaCup);
+          // 粗吸管
+          el("line", { x1: 1.5, y1: -10, x2: 4, y2: -20, stroke: "#1f2937", "stroke-width": "2.4", "stroke-linecap": "round" }, deskTeaCup);
+
           const labelText = el("text", {
             x: 0,
             y: -78,
@@ -1400,7 +1509,34 @@
             }, chairG);
           }
 
-          deskRefs.push({ desk, screenRect, pcGameImg, pcGameActive: false, pcGifIdx: -1, codeLines, labelText, chairG });
+          deskRefs.push({
+            desk,
+            screenRect,
+            pcGameImg,
+            pcGameActive: false,
+            pcGifIdx: -1,
+            deskTeaCup,
+            codeLines,
+            stockChart,
+            stockMa5Line,
+            stockMa10Line,
+            stockMa20Line,
+            stockVolMaLine,
+            stockMacdLine,
+            stockPriceLine,
+            stockPricePill,
+            stockPriceText,
+            stockPctText,
+            stockRightVals,
+            stockMiniIntraday,
+            stockCandles,
+            stockData,
+            stockPulseDot,
+            stockLastTick: 0,
+            stockLastShift: 0,
+            labelText,
+            chairG,
+          });
         }
 
         updateResponsiveViewBox();
@@ -1465,6 +1601,41 @@
         el("path", { d: "M-7 0 L-5.2 11.5 Q0 14 5.2 11.5 L7 0 Z", fill: "#c26d43" }, cupProp);
         el("ellipse", { cx: 0, cy: 0, rx: 7, ry: 3.5, fill: "#6b3e26" }, cupProp);
 
+        // 道具 1：大号手机（白底美团点奶茶菜单页面）
+        const phoneProp = el("g", { transform: "translate(-28, 0)", opacity: 0 }, bodyGroup);
+        el("rect", { x: -7.5, y: -12, width: 15, height: 24, rx: 2.8, fill: "#1e293b" }, phoneProp);
+        el("rect", { x: -6.2, y: -10.4, width: 12.4, height: 20.8, rx: 1.6, fill: "#ffffff" }, phoneProp);
+        // 顶部美团黄导航栏
+        el("rect", { x: -6.2, y: -10.4, width: 12.4, height: 3.6, rx: 1.2, fill: "#facc15" }, phoneProp);
+        // 菜单项 1（奶茶缩略图 + 菜名条 + 黄色加购钮）
+        el("rect", { x: -5, y: -5.4, width: 3.8, height: 3.8, rx: 0.7, fill: "#e6b88a" }, phoneProp);
+        el("rect", { x: -0.4, y: -5.1, width: 5.2, height: 1.2, rx: 0.5, fill: "#475569" }, phoneProp);
+        el("rect", { x: -0.4, y: -3.2, width: 3.4, height: 1, rx: 0.5, fill: "#cbd5e1" }, phoneProp);
+        el("circle", { cx: 4.5, cy: -2.4, r: 1, fill: "#facc15" }, phoneProp);
+        // 菜单项 2
+        el("rect", { x: -5, y: -0.2, width: 3.8, height: 3.8, rx: 0.7, fill: "#d97706", opacity: "0.7" }, phoneProp);
+        el("rect", { x: -0.4, y: 0.1, width: 4.8, height: 1.2, rx: 0.5, fill: "#475569" }, phoneProp);
+        el("rect", { x: -0.4, y: 2, width: 3, height: 1, rx: 0.5, fill: "#cbd5e1" }, phoneProp);
+        el("circle", { cx: 4.5, cy: 2.8, r: 1, fill: "#facc15" }, phoneProp);
+        // 底部黄色去结算按钮
+        el("rect", { x: -4.8, y: 5.8, width: 9.6, height: 3, rx: 1.5, fill: "#facc15" }, phoneProp);
+
+        // 道具 2：外卖奶茶袋（大号美团黄袋子+黑提手）
+        const bagProp = el("g", { transform: "translate(-33, 14)", opacity: 0 }, bodyGroup);
+        el("path", { d: "M-6.5 -7 Q0 -15 6.5 -7", stroke: "#1f2937", "stroke-width": "2", fill: "none" }, bagProp);
+        el("rect", { x: -10, y: -7, width: 20, height: 22, rx: 2.5, fill: "#facc15", stroke: "#eab308", "stroke-width": "1" }, bagProp);
+        el("rect", { x: -7, y: -1, width: 14, height: 8, rx: 1.2, fill: "#ffffff", opacity: "0.9" }, bagProp);
+
+        // 道具 3：手端大杯珍珠奶茶（修长高杯身+奶盖+黑珍珠+粗吸管）
+        const teaProp = el("g", { transform: "translate(30, 8)", opacity: 0 }, bodyGroup);
+        el("path", { d: "M-7 -9 L-4.8 12 Q0 14.5 4.8 12 L7 -9 Z", fill: "#e6b88a", stroke: "#cbd5e1", "stroke-width": "0.9" }, teaProp);
+        el("ellipse", { cx: 0, cy: -9, rx: 7, ry: 2.7, fill: "#ffffff", stroke: "#e2e8f0", "stroke-width": "0.6" }, teaProp);
+        el("circle", { cx: -2.2, cy: 9.4, r: 1.3, fill: "#3b1d0e" }, teaProp);
+        el("circle", { cx: 0.4, cy: 10.3, r: 1.3, fill: "#3b1d0e" }, teaProp);
+        el("circle", { cx: 2.6, cy: 9.1, r: 1.3, fill: "#3b1d0e" }, teaProp);
+        el("circle", { cx: -1, cy: 7.4, r: 1.2, fill: "#3b1d0e" }, teaProp);
+        el("line", { x1: 1.4, y1: -9, x2: 3.8, y2: -18, stroke: "#1f2937", "stroke-width": "2.2", "stroke-linecap": "round" }, teaProp);
+
         const bubbleGroup = el("g", { opacity: 0, filter: "url(#bubble-shadow)" }, overlayLayer);
         const bubbleRect = el("rect", { x: -56, y: -102, width: 112, height: 28, rx: 10, fill: "#ffffff", stroke: "rgba(15,23,42,0.08)" }, bubbleGroup);
         el("path", { d: "M-5 -74 L0 -67 L5 -74 Z", fill: "#ffffff" }, bubbleGroup);
@@ -1473,7 +1644,7 @@
         agentRefs[agent.id] = {
           root, shadow, bodyGroup, headGroup, legL, legR, armL, armR,
           eyesGroup, pupilL, pupilR, sleepEyes,
-          cupProp, bubbleGroup, bubbleRect, bubbleText,
+          cupProp, phoneProp, bagProp, teaProp, bubbleGroup, bubbleRect, bubbleText,
         };
       }
 
@@ -1716,6 +1887,10 @@
       }
 
       function sendAgentTo(agent, nextState, customBubble = null) {
+        if (nextState === "ordering_tea") {
+          startTeaOrder(agent);
+          return;
+        }
         if (nextState === "treadmill") nextState = "gaming";
         // 没有咖啡时，小人不会进入茶水间喝咖啡区域
         if (nextState === "coffee" && coffeeCount <= 0) {
@@ -1726,7 +1901,7 @@
         let destX = agent.x;
         let destY = agent.y;
 
-        if (nextState === "working" || nextState === "thinking" || nextState === "sleeping" || nextState === "pc_gaming") {
+        if (nextState === "working" || nextState === "thinking" || nextState === "sleeping" || nextState === "pc_gaming" || nextState === "stock_watching" || nextState === "drinking_tea") {
           destX = desk.x;
           destY = desk.y + 18;
         } else if (nextState === "coffee") {
@@ -1815,12 +1990,20 @@
           renderCoffeeCups();
         }
 
+        if (state === "drinking_tea") {
+          // 放到工位上变成一杯珍珠奶茶，随后坐在电脑前喝
+          agent.hasTea = true;
+          agent.teaExpiresAt = performance.now() + 95000;
+        }
+
         agent.isWalking = false;
         agent.state = state;
         agent.pendingState = null;
 
-        if (state === "working" || state === "thinking" || state === "sleeping" || state === "gaming" || state === "pc_gaming") {
+        if (state === "working" || state === "thinking" || state === "sleeping" || state === "gaming" || state === "pc_gaming" || state === "stock_watching" || state === "drinking_tea") {
           agent.facing = "back";
+        } else if (state === "ordering_tea") {
+          agent.facing = "left";
         } else if (state === "chatting") {
           agent.facing = agent.chatSlotIdx === 1 ? "left" : "right";
         } else {
@@ -1886,7 +2069,29 @@
 
       function updateDeskMonitors(t) {
         deskRefs.forEach((ref) => {
-          const { desk, screenRect, pcGameImg, codeLines, labelText } = ref;
+          const {
+            desk,
+            screenRect,
+            pcGameImg,
+            deskTeaCup,
+            codeLines,
+            stockChart,
+            stockMa5Line,
+            stockMa10Line,
+            stockMa20Line,
+            stockVolMaLine,
+            stockMacdLine,
+            stockPriceLine,
+            stockPricePill,
+            stockPriceText,
+            stockPctText,
+            stockRightVals,
+            stockMiniIntraday,
+            stockCandles,
+            stockData,
+            stockPulseDot,
+            labelText,
+          } = ref;
           const owner = AGENTS.find((a) => a.deskId === desk.id);
           labelText.textContent = owner ? owner.name : `空工位 #${desk.id + 1}`;
           labelText.setAttribute("fill", owner ? "#475569" : "#94a3b8");
@@ -1895,6 +2100,14 @@
             owner &&
             !owner.isWalking &&
             Math.hypot(owner.x - desk.x, owner.y - (desk.y + 18)) < 12;
+
+          // 双手在工位前（工作 / 思考 / 电脑打游戏 / 看股票 / 打盹）时把奶茶放在办公桌上；其他摸鱼或专门喝奶茶时端在手里
+          const teaBelongsOnDesk =
+            owner &&
+            owner.hasTea &&
+            !owner.isWalking &&
+            (owner.state === "working" || owner.state === "thinking" || owner.state === "pc_gaming" || owner.state === "stock_watching" || owner.state === "sleeping");
+          deskTeaCup.setAttribute("opacity", teaBelongsOnDesk ? "1" : "0");
 
           if (isSeated && owner.state === "pc_gaming") {
             // 在自己电脑上打游戏：随机选 1 款 pc-games 游戏 GIF 播放
@@ -1912,9 +2125,149 @@
             screenRect.setAttribute("filter", "url(#screen-glow-blue)");
             pcGameImg.setAttribute("opacity", "1");
             codeLines.setAttribute("opacity", 0);
+            stockChart.setAttribute("opacity", 0);
+          } else if (isSeated && owner.state === "stock_watching") {
+            ref.pcGameActive = false;
+            pcGameImg.setAttribute("opacity", "0");
+            codeLines.setAttribute("opacity", 0);
+            screenRect.setAttribute("fill", "#000000");
+            screenRect.setAttribute("filter", "url(#screen-glow-blue)");
+            stockChart.setAttribute("opacity", "1");
+
+            // 每 1.8 秒向右新增一根 K 线并左移历史蜡烛
+            if (t - ref.stockLastShift >= 1.8) {
+              ref.stockLastShift = t;
+              ref.stockLastTick = t;
+              const prev = stockData[stockData.length - 1];
+              const open = prev ? prev.close : 0.5;
+              const delta = (Math.random() - 0.48) * 0.28;
+              const close = Math.max(0.08, Math.min(0.92, open + delta));
+              const high = Math.min(0.98, Math.max(open, close) + Math.random() * 0.12);
+              const low = Math.max(0.02, Math.min(open, close) - Math.random() * 0.12);
+              const vol = Math.min(1, Math.max(0.18, Math.abs(delta) * 3.4 + Math.random() * 0.42));
+              const macd = Math.max(-1, Math.min(1, Math.sin(t * 0.9) * 0.65 + (close - open) * 2.2));
+              stockData.shift();
+              stockData.push({ open, close, high, low, vol, macd });
+            } else if (t - ref.stockLastTick >= 0.35) {
+              // 实时跳动最后一根正在形成的 K 线与成交量
+              ref.stockLastTick = t;
+              const last = stockData[stockData.length - 1];
+              if (last) {
+                last.close = Math.max(0.08, Math.min(0.92, last.close + (Math.random() - 0.49) * 0.1));
+                last.high = Math.min(0.98, Math.max(last.high, last.open, last.close));
+                last.low = Math.max(0.02, Math.min(last.low, last.open, last.close));
+                last.vol = Math.min(1, Math.max(0.2, last.vol + (Math.random() - 0.4) * 0.14));
+                last.macd = Math.max(-1, Math.min(1, last.macd + (Math.random() - 0.5) * 0.28));
+              }
+            }
+
+            let minLow = 1, maxHigh = 0;
+            for (const d of stockData) {
+              if (d.low < minLow) minLow = d.low;
+              if (d.high > maxHigh) maxHigh = d.high;
+            }
+            const span = Math.max(0.25, maxHigh - minLow);
+            const yTop = -14;
+            const ySpan = 19; // K 线主图 y: -14 .. +5
+            const mapY = (v) => yTop + (1 - (v - minLow) / span) * ySpan;
+            const ma5Points = [];
+            const ma10Points = [];
+            const ma20Points = [];
+            const volMaPoints = [];
+            const macdPoints = [];
+            stockData.forEach((d, idx) => {
+              const cRef = stockCandles[idx];
+              if (!cRef) return;
+              const isUp = d.close >= d.open;
+              // 经典通达信配色：红涨 (#ef4444) / 亮青跌 (#22d3ee)
+              const color = isUp ? "#ef4444" : "#22d3ee";
+              const yOpen = mapY(d.open);
+              const yClose = mapY(d.close);
+              const yHigh = mapY(d.high);
+              const yLow = mapY(d.low);
+              const bodyTop = Math.min(yOpen, yClose);
+              const bodyH = Math.max(0.9, Math.abs(yClose - yOpen));
+              cRef.wick.setAttribute("y1", yHigh.toFixed(1));
+              cRef.wick.setAttribute("y2", yLow.toFixed(1));
+              cRef.wick.setAttribute("stroke", color);
+              cRef.body.setAttribute("y", bodyTop.toFixed(1));
+              cRef.body.setAttribute("height", bodyH.toFixed(1));
+              cRef.body.setAttribute("fill", color);
+
+              // 成交量副图柱 (y: 7 .. 16)
+              const volH = Math.max(1, d.vol * 8.5);
+              cRef.volBar.setAttribute("y", (16 - volH).toFixed(1));
+              cRef.volBar.setAttribute("height", volH.toFixed(1));
+              cRef.volBar.setAttribute("fill", color);
+
+              // MACD 副图柱 (零轴 y=21.8, 上红下青)
+              const mH = Math.max(0.8, Math.abs(d.macd) * 4.2);
+              const mUp = d.macd >= 0;
+              cRef.macdBar.setAttribute("y", (mUp ? 21.8 - mH : 21.8).toFixed(1));
+              cRef.macdBar.setAttribute("height", mH.toFixed(1));
+              cRef.macdBar.setAttribute("fill", mUp ? "#ef4444" : "#22d3ee");
+
+              // 计算 MA5 / MA10 / MA20 与成交量均线
+              const avgN = (n) => {
+                const start = Math.max(0, idx - n + 1);
+                let sum = 0;
+                for (let k = start; k <= idx; k++) sum += stockData[k].close;
+                return sum / (idx - start + 1);
+              };
+              ma5Points.push(`${cRef.cx.toFixed(1)},${mapY(avgN(5)).toFixed(1)}`);
+              ma10Points.push(`${cRef.cx.toFixed(1)},${mapY(avgN(10)).toFixed(1)}`);
+              ma20Points.push(`${cRef.cx.toFixed(1)},${mapY(avgN(20)).toFixed(1)}`);
+
+              const vStart = Math.max(0, idx - 4);
+              let vSum = 0;
+              for (let k = vStart; k <= idx; k++) vSum += stockData[k].vol;
+              const vAvg = vSum / (idx - vStart + 1);
+              volMaPoints.push(`${cRef.cx.toFixed(1)},${(16 - vAvg * 8.5).toFixed(1)}`);
+              macdPoints.push(`${cRef.cx.toFixed(1)},${(21.8 - d.macd * 3.8).toFixed(1)}`);
+            });
+            stockMa5Line.setAttribute("points", ma5Points.join(" "));
+            stockMa10Line.setAttribute("points", ma10Points.join(" "));
+            stockMa20Line.setAttribute("points", ma20Points.join(" "));
+            stockVolMaLine.setAttribute("points", volMaPoints.join(" "));
+            stockMacdLine.setAttribute("points", macdPoints.join(" "));
+
+            const latest = stockData[stockData.length - 1];
+            const first = stockData[0];
+            const latestUp = latest ? latest.close >= latest.open : true;
+            const latestColor = latestUp ? "#ef4444" : "#22d3ee";
+            const yLatest = mapY(latest ? latest.close : 0.5);
+            stockPriceLine.setAttribute("y1", yLatest.toFixed(1));
+            stockPriceLine.setAttribute("y2", yLatest.toFixed(1));
+            stockPricePill.setAttribute("y", Math.max(-14.5, Math.min(2, yLatest - 1.9)).toFixed(1));
+            const priceVal = Math.round(1630 + (latest ? latest.close : 0.5) * 65);
+            stockPriceText.setAttribute("y", Math.max(-11.7, Math.min(4.8, yLatest + 0.9)).toFixed(1));
+            stockPriceText.textContent = String(priceVal);
+
+            const pct = latest && first ? ((latest.close - first.open) / first.open) * 5 : 0;
+            stockPctText.textContent = `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
+            stockPctText.setAttribute("fill", pct >= 0 ? "#ef4444" : "#22c55e");
+
+            // 右下角迷你分时线按局部极值拉满纵轴，让折率更高更尖锐
+            const miniSlice = stockData.slice(-12);
+            let miniMin = 1, miniMax = 0;
+            for (const d of miniSlice) {
+              if (d.close < miniMin) miniMin = d.close;
+              if (d.close > miniMax) miniMax = d.close;
+            }
+            const miniSpan = Math.max(0.08, miniMax - miniMin);
+            const miniPts = miniSlice.map((d, i) => {
+              const x = 21 + (i / (miniSlice.length - 1)) * 21;
+              const y = 25.5 - ((d.close - miniMin) / miniSpan) * 8.8;
+              return `${x.toFixed(1)},${y.toFixed(1)}`;
+            });
+            stockMiniIntraday.setAttribute("points", miniPts.join(" "));
+
+            stockPulseDot.setAttribute("fill", latestColor);
+            stockPulseDot.setAttribute("opacity", (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 6))).toFixed(2));
           } else if (isSeated && (owner.state === "working" || owner.state === "thinking")) {
             ref.pcGameActive = false;
             pcGameImg.setAttribute("opacity", "0");
+            stockChart.setAttribute("opacity", 0);
             const theme = owner.screenTheme || "blue";
             screenRect.setAttribute("fill", `url(#screen-${theme})`);
             screenRect.setAttribute("filter", `url(#screen-glow-${theme})`);
@@ -1922,11 +2275,224 @@
           } else {
             ref.pcGameActive = false;
             pcGameImg.setAttribute("opacity", "0");
+            stockChart.setAttribute("opacity", 0);
             screenRect.setAttribute("fill", "url(#screen-off)");
             screenRect.removeAttribute("filter");
             codeLines.setAttribute("opacity", 0);
           }
         });
+      }
+
+      // ==================== 美团袋鼠外卖员 & 点奶茶 4 步状态机 ====================
+      let riderRef = null;
+      let deliveryJob = null;
+
+      function buildMeituanRider() {
+        const root = el("g", { opacity: 0, transform: "translate(585, -80)" }, agentsWalkingLayer);
+        el("ellipse", { cx: 0, cy: 49, rx: 28, ry: 7, fill: "rgba(15,23,42,0.12)" }, root);
+        const body = el("g", { filter: "url(#char-shadow)" }, root);
+
+        const legL = el("g", {}, body);
+        const legR = el("g", {}, body);
+        const riderBag = el("g", {}, body);
+
+        // 4 帧站立迈腿走路 Sprite Sheet（每帧 84 x 105，总宽 336 x 105）
+        const clip = el("clipPath", { id: "rider-frame-clip" }, body);
+        el("rect", { x: -42, y: -52, width: 84, height: 105 }, clip);
+
+        const spriteWrap = el("g", { "clip-path": "url(#rider-frame-clip)" }, body);
+        const sheetHref = window.location.protocol === "http:" || window.location.protocol === "https:"
+          ? `${getHttpBase()}/assets/meituan-walk-sheet.png`
+          : "assets/meituan-walk-sheet.png";
+        const spriteImg = el("image", {
+          href: sheetHref,
+          x: -42,
+          y: -52,
+          width: 336,
+          height: 105,
+          preserveAspectRatio: "none",
+        }, spriteWrap);
+
+        // 外卖员独立气泡
+        const bubbleG = el("g", { opacity: 0, filter: "url(#bubble-shadow)" }, overlayLayer);
+        const bubbleRect = el("rect", { x: -66, y: -108, width: 132, height: 28, rx: 10, fill: "#fef9c3", stroke: "#facc15" }, bubbleG);
+        el("path", { d: "M-5 -80 L0 -73 L5 -80 Z", fill: "#fef9c3" }, bubbleG);
+        const bubbleText = el("text", { x: 0, y: -90, "text-anchor": "middle", "font-size": "12", "font-weight": "600", fill: "#854d0e" }, bubbleG);
+
+        riderRef = { root, body, legL, legR, riderBag, spriteImg, bubbleG, bubbleRect, bubbleText };
+      }
+
+      function setRiderBubble(text) {
+        if (!riderRef) return;
+        if (!text) {
+          riderRef.bubbleG.setAttribute("opacity", "0");
+          return;
+        }
+        const w = Math.max(96, text.length * 13 + 24);
+        riderRef.bubbleRect.setAttribute("x", (-w / 2).toFixed(1));
+        riderRef.bubbleRect.setAttribute("width", w.toFixed(1));
+        riderRef.bubbleText.textContent = text;
+        riderRef.bubbleG.setAttribute("opacity", "1");
+      }
+
+      function startTeaOrder(targetAgent = null) {
+        if (deliveryJob || AGENTS.length === 0) return;
+        const candidate =
+          targetAgent ||
+          AGENTS.find((a) => !a.hasTea && a.state !== "working" && a.state !== "thinking") ||
+          AGENTS.find((a) => !a.hasTea) ||
+          AGENTS[0];
+
+        if (!candidate) return;
+        const desk = DESKS[candidate.deskId] || computeDeskPos(candidate.deskId);
+        // 动作 1：先停在原地或工位打开手机下单
+        candidate.isWalking = false;
+        candidate.waypoints = [];
+        candidate.pendingState = null;
+        candidate.state = "ordering_tea";
+        candidate.facing = "front";
+        candidate.bubble = "点杯珍珠奶茶~";
+        candidate.bubbleTimer = 3.2;
+        candidate.breakUntil = performance.now() + 25000;
+
+        deliveryJob = {
+          agent: candidate,
+          desk,
+          phase: "ordering",
+          phaseUntil: performance.now() + 2400,
+          rx: CORRIDOR_X,
+          ry: -75,
+          waypoints: [
+            { x: CORRIDOR_X, y: desk.y + 22 },
+            { x: Math.max(CORRIDOR_X, desk.x - 134), y: desk.y + 22 },
+          ],
+          handoffX: Math.max(CORRIDOR_X, desk.x - 134),
+          handoffY: desk.y + 22,
+          agentMeetX: Math.max(CORRIDOR_X + 46, desk.x - 84),
+          agentMeetY: desk.y + 22,
+        };
+        renderSidePanel();
+      }
+
+      function updateTeaDelivery(dt, now, t) {
+        if (!deliveryJob || !riderRef) return;
+        const job = deliveryJob;
+        const agent = job.agent;
+
+        if (job.phase === "ordering") {
+          if (now >= job.phaseUntil) {
+            // 动作 2：美团袋鼠外卖员从页面上方出现送货，小人迎过去取餐
+            job.phase = "delivering";
+            job.rx = CORRIDOR_X;
+            job.ry = -75;
+            riderRef.root.setAttribute("opacity", "1");
+            riderRef.riderBag.setAttribute("opacity", "1");
+            setRiderBubble("美团外卖配送中~");
+
+            // 让点单小人走到工位旁边的交接点等待
+            agent.pendingState = "ordering_tea";
+            agent.targetX = job.agentMeetX;
+            agent.targetY = job.agentMeetY;
+            agent.waypoints = buildCorridorPath(agent.x, agent.y, job.agentMeetX, job.agentMeetY);
+            agent.isWalking = Math.hypot(job.agentMeetX - agent.x, job.agentMeetY - agent.y) > 6;
+            if (!agent.isWalking) agent.facing = "left";
+          }
+          return;
+        }
+
+        if (job.phase === "delivering") {
+          const wp = job.waypoints[0];
+          const dx = wp.x - job.rx;
+          const dy = wp.y - job.ry;
+          const dist = Math.hypot(dx, dy);
+          const speed = 220;
+          if (dist <= speed * dt + 2) {
+            job.rx = wp.x;
+            job.ry = wp.y;
+            if (job.waypoints.length > 1) {
+              job.waypoints.shift();
+            } else {
+              // 到达交接点，等待小人到位后交接
+              if (!agent.isWalking) {
+                agent.facing = "left";
+                job.phase = "handoff";
+                job.phaseUntil = now + 1200;
+                setRiderBubble("您的美团外卖到啦！");
+                agent.bubble = "谢谢袋鼠哥~";
+                agent.bubbleTimer = 2.0;
+              }
+            }
+          } else {
+            job.rx += (dx / dist) * speed * dt;
+            job.ry += (dy / dist) * speed * dt;
+          }
+
+          const frameIdx = Math.floor((t * 7.5) % 4);
+          riderRef.spriteImg.setAttribute("x", String(-42 - frameIdx * 84));
+          const flipX = dx < -2 ? -1 : 1;
+          riderRef.root.setAttribute("transform", `translate(${job.rx.toFixed(1)}, ${job.ry.toFixed(1)})`);
+          riderRef.body.setAttribute("transform", `scale(${flipX}, 1)`);
+          riderRef.bubbleG.setAttribute("transform", `translate(${job.rx.toFixed(1)}, ${job.ry.toFixed(1)})`);
+          return;
+        }
+
+        if (job.phase === "handoff") {
+          riderRef.spriteImg.setAttribute("x", String(-42 - 84)); // 站直过渡帧
+          riderRef.root.setAttribute("transform", `translate(${job.rx.toFixed(1)}, ${job.ry.toFixed(1)})`);
+          riderRef.body.setAttribute("transform", "scale(1, 1)");
+          riderRef.bubbleG.setAttribute("transform", `translate(${job.rx.toFixed(1)}, ${job.ry.toFixed(1)})`);
+
+          if (now >= job.phaseUntil) {
+            // 动作 3：交接成功！小人拿过外卖袋走回自己工位放桌上变成珍珠奶茶
+            setRiderBubble("祝您用餐愉快~");
+            job.phase = "leaving";
+            job.waypoints = [
+              { x: CORRIDOR_X, y: job.ry },
+              { x: CORRIDOR_X, y: -85 },
+            ];
+
+            agent.state = "carrying_tea";
+            agent.pendingState = "drinking_tea";
+            const deskX = job.desk.x;
+            const deskY = job.desk.y + 18;
+            agent.targetX = deskX;
+            agent.targetY = deskY;
+            agent.waypoints = buildCorridorPath(agent.x, agent.y, deskX, deskY);
+            agent.isWalking = true;
+            agent.bubble = "拿到奶茶啦~";
+            agent.bubbleTimer = 3.0;
+          }
+          return;
+        }
+
+        if (job.phase === "leaving") {
+          const wp = job.waypoints[0];
+          const dx = wp.x - job.rx;
+          const dy = wp.y - job.ry;
+          const dist = Math.hypot(dx, dy);
+          const speed = 220;
+          if (dist <= speed * dt + 2) {
+            job.rx = wp.x;
+            job.ry = wp.y;
+            if (job.waypoints.length > 1) {
+              job.waypoints.shift();
+            } else {
+              riderRef.root.setAttribute("opacity", "0");
+              setRiderBubble("");
+              deliveryJob = null;
+              return;
+            }
+          } else {
+            job.rx += (dx / dist) * speed * dt;
+            job.ry += (dy / dist) * speed * dt;
+          }
+          const frameIdx = Math.floor((t * 7.5) % 4);
+          riderRef.spriteImg.setAttribute("x", String(-42 - frameIdx * 84));
+          const flipX = dx < -2 ? -1 : 1;
+          riderRef.root.setAttribute("transform", `translate(${job.rx.toFixed(1)}, ${job.ry.toFixed(1)})`);
+          riderRef.body.setAttribute("transform", `scale(${flipX}, 1)`);
+          riderRef.bubbleG.setAttribute("transform", `translate(${job.rx.toFixed(1)}, ${job.ry.toFixed(1)})`);
+        }
       }
 
       function spawnChatBubble(speaker, isRightSide) {
@@ -1993,8 +2559,8 @@
               return;
             }
 
-            if (autoDemo && isResting && candidate.breakUntil > 0 && now >= candidate.breakUntil) {
-              const restPool = ["sleeping", "coffee", "gaming", "pc_gaming", "restroom", "chatting", "wandering"];
+            if (autoDemo && isResting && candidate.breakUntil > 0 && now >= candidate.breakUntil && candidate.state !== "ordering_tea" && candidate.state !== "carrying_tea") {
+              const restPool = ["sleeping", "coffee", "gaming", "pc_gaming", "stock_watching", "restroom", "chatting", "wandering", "ordering_tea"];
               const gamingCount = AGENTS.filter((a) => a !== candidate && (a.pendingState || a.state) === "gaming").length;
               const restroomTaken = AGENTS.some((a) => a !== candidate && (a.pendingState || a.state) === "restroom");
               const available = restPool.filter(
@@ -2002,7 +2568,8 @@
                   s !== candidate.state &&
                   !(s === "coffee" && coffeeCount <= 0) &&
                   !(s === "gaming" && gamingCount >= 2) &&
-                  !(s === "restroom" && restroomTaken)
+                  !(s === "restroom" && restroomTaken) &&
+                  !(s === "ordering_tea" && (deliveryJob || candidate.hasTea))
               );
               const next = available[Math.floor(Math.random() * available.length)] || "wandering";
               sendAgentTo(candidate, next);
@@ -2015,7 +2582,7 @@
               demoCooldown = 6 + Math.random() * 4;
               const candidate = AGENTS[Math.floor(Math.random() * AGENTS.length)];
               if (!candidate.isWalking && (candidate.state === "working" || candidate.state === "thinking")) {
-                const states = ["working", "thinking", "sleeping", "coffee", "gaming", "pc_gaming", "wandering", "restroom", "chatting"];
+                const states = ["working", "thinking", "sleeping", "coffee", "gaming", "pc_gaming", "stock_watching", "wandering", "restroom", "chatting"];
                 const gamingCount = AGENTS.filter((a) => a !== candidate && (a.pendingState || a.state) === "gaming").length;
                 const restroomTaken = AGENTS.some((a) => a !== candidate && (a.pendingState || a.state) === "restroom");
                 const available = states.filter(
@@ -2071,7 +2638,7 @@
         // 碰撞体积分离：带切向绕行且推力弱于寻路速度，绝不把走动中的小人卡死
         const COLLISION_RADIUS = 62;
         const isPinnedInSeat = (a) =>
-          !a.isWalking && (a.state === "working" || a.state === "thinking" || a.state === "sleeping" || a.state === "gaming" || a.state === "pc_gaming" || a.state === "restroom");
+          !a.isWalking && (a.state === "working" || a.state === "thinking" || a.state === "sleeping" || a.state === "gaming" || a.state === "pc_gaming" || a.state === "stock_watching" || a.state === "restroom");
 
         for (let i = 0; i < AGENTS.length; i++) {
           for (let j = i + 1; j < AGENTS.length; j++) {
@@ -2117,6 +2684,12 @@
           const ref = agentRefs[agent.id];
           if (!ref) return;
 
+          // 到点喝完奶茶
+          if (agent.hasTea && agent.teaExpiresAt > 0 && now >= agent.teaExpiresAt) {
+            agent.hasTea = false;
+            agent.teaExpiresAt = 0;
+          }
+
           // 进洗手间隔间关门后隐藏本体（由隔间磨砂门剪影和门顶冒泡表达，绝不穿模）
           const insideRestroom = !agent.isWalking && agent.state === "restroom";
           ref.root.setAttribute("opacity", insideRestroom ? "0" : "1");
@@ -2141,6 +2714,9 @@
           } else if (agent.state === "gaming" || agent.state === "pc_gaming") {
             bobY = Math.sin(t * 12 + agent.phase) * 2.4;
             tilt = Math.sin(t * 6 + agent.phase) * 4.5;
+          } else if (agent.state === "stock_watching") {
+            bobY = Math.sin(t * 3.2 + agent.phase) * 1.4;
+            tilt = Math.sin(t * 1.8 + agent.phase) * 2.2;
           } else if (agent.state === "chatting") {
             bobY = Math.sin(t * 4.5 + agent.phase) * 2.2;
             tilt = Math.sin(t * 3 + agent.phase) * 3;
@@ -2151,7 +2727,7 @@
           ref.bodyGroup.setAttribute("transform", `translate(0, ${bobY.toFixed(1)}) rotate(${tilt.toFixed(1)})`);
           ref.headGroup.setAttribute("transform", `translate(0, ${headOffsetY.toFixed(1)})`);
 
-          const isSeated = !agent.isWalking && (agent.state === "working" || agent.state === "thinking" || agent.state === "sleeping" || agent.state === "gaming" || agent.state === "pc_gaming" || agent.state === "restroom");
+          const isSeated = !agent.isWalking && (agent.state === "working" || agent.state === "thinking" || agent.state === "sleeping" || agent.state === "gaming" || agent.state === "pc_gaming" || agent.state === "stock_watching" || agent.state === "drinking_tea" || agent.state === "restroom");
           // 动态层级：坐进工位/沙发时置于椅背与沙发靠背之后，起身走动/站立时移至所有椅子前景之上
           const targetLayer = isSeated ? agentsLayer : agentsWalkingLayer;
           if (ref.root.parentNode !== targetLayer) {
@@ -2168,7 +2744,7 @@
             const tapR = Math.cos(t * 18 + agent.phase) * 4;
             ref.armL.setAttribute("d", `M-27 4 Q-33 ${-4 + tapL} -20 ${-8 + tapL}`);
             ref.armR.setAttribute("d", `M27 4 Q33 ${-4 + tapR} 20 ${-8 + tapR}`);
-          } else if (!agent.isWalking && agent.state === "thinking") {
+          } else if (!agent.isWalking && (agent.state === "thinking" || agent.state === "stock_watching")) {
             ref.armL.setAttribute("d", "M-27 4 Q-35 -14 -17 -22");
             ref.armR.setAttribute("d", "M27 4 Q35 12 29 22");
           } else {
@@ -2195,13 +2771,26 @@
           }
 
           ref.cupProp.setAttribute("opacity", !agent.isWalking && agent.state === "coffee" ? 1 : 0);
+          ref.phoneProp.setAttribute("opacity", !agent.isWalking && agent.state === "ordering_tea" ? 1 : 0);
+          ref.bagProp.setAttribute("opacity", agent.state === "carrying_tea" ? 1 : 0);
+
+          // 动作 4：在电脑前工作/打游戏/打盹时放桌上，专门喝奶茶或离开工位摸鱼时端在手里带着走
+          const teaOnDeskState = !agent.isWalking && (agent.state === "working" || agent.state === "thinking" || agent.state === "pc_gaming" || agent.state === "stock_watching" || agent.state === "sleeping");
+          const carryTeaInHand =
+            agent.hasTea &&
+            !insideRestroom &&
+            !teaOnDeskState &&
+            agent.state !== "ordering_tea" &&
+            agent.state !== "carrying_tea" &&
+            agent.state !== "coffee";
+          ref.teaProp.setAttribute("opacity", carryTeaInHand ? 1 : 0);
 
           const isChattingStanding = agent.state === "chatting" && !agent.isWalking;
           if (!isChattingStanding && agent.bubble && agent.bubbleTimer > 0) {
             agent.bubbleTimer -= dt;
             const textWidth = Math.max(76, agent.bubble.length * 13 + 24);
             // 坐工位工作/打游戏时，气泡偏移到屏幕右上方，绝不遮挡电脑屏幕和名牌
-            const onDesk = !agent.isWalking && (agent.state === "working" || agent.state === "thinking" || agent.state === "pc_gaming");
+            const onDesk = !agent.isWalking && (agent.state === "working" || agent.state === "thinking" || agent.state === "pc_gaming" || agent.state === "stock_watching");
             const bubbleX = onDesk ? agent.x + 74 : agent.x;
             const bubbleY = insideRestroom
               ? 698
@@ -2268,6 +2857,9 @@
           p.node.setAttribute("opacity", (1 - progress).toFixed(2));
           return true;
         });
+
+        // 更新美团袋鼠外卖员动画
+        updateTeaDelivery(dt, now, t);
 
         // 1. 茶水间蒸汽与咖啡机制作指示灯
         const isBrewing = now < coffeeBrewUntil;
@@ -2389,7 +2981,10 @@
           }
 
           const currentTargetState = local.pendingState || local.state;
-          if (remote.state && remote.state !== currentTargetState) {
+          const isBusyOrdering = local.state === "ordering_tea" || local.state === "carrying_tea" || (deliveryJob && deliveryJob.agent === local);
+          if (isBusyOrdering && remote.state !== "working" && remote.state !== "thinking") {
+            // 外卖流程进行中，不因后端普通休息轮询而中途打断
+          } else if (remote.state && remote.state !== currentTargetState) {
             sendAgentTo(local, remote.state, remote.bubble || null);
           } else if (remote.state !== "chatting" && remote.bubble && remote.bubble !== local.bubble && !local.isWalking) {
             local.bubble = remote.bubble;
@@ -2515,13 +3110,20 @@
           btn.addEventListener("click", () => {
             const action = btn.dataset.action;
             if (action === "add-desk") addDesk();
+            else if (action === "order-tea") startTeaOrder();
+            else if (action === "watch-stocks") {
+              autoDemo = false;
+              syncAutoBtn();
+              const target = AGENTS.find((a) => !a.isWalking && a.state !== "stock_watching") || AGENTS[0];
+              if (target) sendAgentTo(target, "stock_watching");
+            }
             else if (action === "toggle-live") setLiveSync(!liveSyncEnabled);
             else if (action === "auto") { autoDemo = !autoDemo; syncAutoBtn(); }
             else if (action === "work-all") { autoDemo = false; syncAutoBtn(); AGENTS.forEach((a, i) => sendAgentTo(a, i % 2 === 0 ? "working" : "thinking")); }
             else if (action === "slack-all") {
               autoDemo = false;
               syncAutoBtn();
-              const s = coffeeCount > 0 ? ["gaming", "pc_gaming", "coffee", "wandering"] : ["chatting", "pc_gaming", "chatting", "wandering"];
+              const s = coffeeCount > 0 ? ["gaming", "pc_gaming", "stock_watching", "coffee", "wandering"] : ["chatting", "pc_gaming", "stock_watching", "wandering"];
               AGENTS.forEach((a, i) => sendAgentTo(a, s[i % s.length]));
             }
             else if (action === "fps") { targetFps = targetFps === 20 ? 60 : 20; updateFpsLabel(); }
@@ -2574,6 +3176,7 @@
 
       rebuildDesks();
       syncAgentDom();
+      buildMeituanRider();
       renderSidePanel();
       updateFpsLabel();
       bindControls();
