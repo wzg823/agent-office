@@ -855,8 +855,8 @@
               <rect x="164" y="-8" width="38" height="10" rx="2" fill="#ffffff" stroke="#e2e8f0" />
               <line x1="170" y1="-3" x2="194" y2="-3" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" id="console-led" opacity="0.25" />
 
-              <!-- 俯视角无线手柄 1（左座无人时平放在柜面上，有人打游戏时被拿走） -->
-              <g id="table-pad-1" transform="translate(34, 8)">
+              <!-- 俯视角无线手柄 1（平放在两只电视脚中间偏左，完全避开支架脚） -->
+              <g id="table-pad-1" transform="translate(76, 10) rotate(5)">
                 <path d="M-11 -4 Q-14 -4 -14 2 Q-14 7 -10 8 Q-7 8 -5 4 L5 4 Q7 8 10 8 Q14 7 14 2 Q14 -4 11 -4 Q6 -6 0 -5 Q-6 -6 -11 -4 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />
                 <circle cx="-6" cy="0" r="1.8" fill="#475569" />
                 <circle cx="5.5" cy="-1.5" r="1.1" fill="#ef4444" />
@@ -864,8 +864,8 @@
                 <circle cx="5.5" cy="2" r="1.1" fill="#10b981" />
               </g>
 
-              <!-- 俯视角无线手柄 2（右座无人时平放在柜面上，第 2 人坐下时被拿走） -->
-              <g id="table-pad-2" transform="translate(72, 9) rotate(-8)">
+              <!-- 俯视角无线手柄 2（平放在两只电视脚中间偏右） -->
+              <g id="table-pad-2" transform="translate(118, 10) rotate(-8)">
                 <path d="M-11 -4 Q-14 -4 -14 2 Q-14 7 -10 8 Q-7 8 -5 4 L5 4 Q7 8 10 8 Q14 7 14 2 Q14 -4 11 -4 Q6 -6 0 -5 Q-6 -6 -11 -4 Z" fill="#1e293b" stroke="#0f172a" stroke-width="1" />
                 <circle cx="-6" cy="0" r="1.8" fill="#64748b" />
                 <circle cx="5.5" cy="-1.5" r="1.1" fill="#f97316" />
@@ -1005,6 +1005,7 @@
             <line x1="102" y1="52" x2="102" y2="78" stroke="#dfe5ee" stroke-width="1.5" />
           </g>
         </g>
+        <g id="agents-walking-layer"></g>
         <g id="overlay-layer"></g>
       </svg>
     </main>
@@ -1113,15 +1114,29 @@
           { x: 408, y: 506 },
         ],
         restroom: { x: 370, y: 718 },
+        chatSlots: [
+          { x: 552, y: 318, facing: "right" },
+          { x: 626, y: 318, facing: "left" },
+        ],
+        wanderPoints: [
+          { x: 585, y: 185 },
+          { x: 585, y: 340 },
+          { x: 585, y: 560 },
+          { x: 585, y: 740 },
+          { x: 912, y: 315 },
+          { x: 912, y: 585 },
+        ],
       };
 
       const STATE_META = {
         working: { label: "编码中", pill: "working", bubbles: ["重构 auth.ts", "跑单测中...", "修复类型报错", "正在写代码"] },
         thinking: { label: "思考中", pill: "thinking", bubbles: ["分析架构中...", "规划步骤中...", "检索上下文..."] },
         sleeping: { label: "打盹中", pill: "", bubbles: ["zZZ"] },
-        chatting: { label: "闲聊中", pill: "chatting", bubbles: ["下班去干嘛", "这个 PR 帮我看下", "今天 Token 烧挺快", "去喝杯美式？"] },
+        chatting: { label: "闲聊中", pill: "chatting", bubbles: ["%……*&%&￥", "#@!~*?&%", "&$#*@!~", "?!%#*@&", "@#￥%&*!"] },
         coffee: { label: "喝咖啡", pill: "", bubbles: ["续一杯冰美式", "咖啡真香"] },
-        gaming: { label: "打游戏中", pill: "chatting", bubbles: ["这把必赢！", "来双排开黑", "哎呀掉坑里了", "通关啦！"] },
+        gaming: { label: "电视开黑", pill: "chatting", bubbles: ["这把必赢！", "来双排开黑", "哎呀掉坑里了", "通关啦！"] },
+        pc_gaming: { label: "电脑摸鱼", pill: "chatting", bubbles: ["偷偷打把游戏", "老板不在玩两分钟", "这波操作如何", "带带我！"] },
+        wandering: { label: "闲逛中", pill: "", bubbles: ["活动一下筋骨", "看看大家在忙啥", "伸个懒腰~", "溜达溜达"] },
         restroom: { label: "洗手间", pill: "", bubbles: ["带薪摸鱼中...", "刷会儿手机..."] },
       };
 
@@ -1179,6 +1194,9 @@
           blinkTimer: 2 + Math.random() * 2,
           isWalking: false,
           pendingState: null,
+          breakUntil: 0,
+          wanderPauseUntil: 0,
+          chatSlotIdx: -1,
         };
       }
 
@@ -1191,6 +1209,9 @@
       let lastFrameTime = 0;
       let demoCooldown = 4.2;
       let zzzParticles = [];
+      let chatBubbleStack = [];
+      let nextChatBubbleAt = 0;
+      let chatTurnIdx = 0;
       let offsetX = 0;
       let offsetY = 0;
       let wsUrl = "ws://127.0.0.1:4789";
@@ -1201,6 +1222,7 @@
       const officeSvg = document.getElementById("office-svg");
       const desksBackLayer = document.getElementById("desks-back-layer");
       const agentsLayer = document.getElementById("agents-layer");
+      const agentsWalkingLayer = document.getElementById("agents-walking-layer");
       const chairsFrontLayer = document.getElementById("chairs-front-layer");
       const overlayLayer = document.getElementById("overlay-layer");
       const agentListEl = document.getElementById("agent-list");
@@ -1247,6 +1269,10 @@
         "assets/tv-games/wukong-combat.gif",
         "assets/tv-games/sekiro.gif",
         "assets/tv-games/rdr2.gif",
+      ];
+      let pcGameGifs = [
+        "assets/pc-games/sekiro.gif",
+        "assets/pc-games/zelda.gif",
       ];
       let tvGifIdx = -1;
       let tvWasGaming = false;
@@ -1313,6 +1339,7 @@
           el("ellipse", { cx: 0, cy: 40, rx: 22, ry: 4.5, fill: "#e2e8f0" }, monitor);
           el("rect", { x: -46, y: -22, width: 92, height: 52, rx: 4, fill: "#1f2937" }, monitor);
           const screenRect = el("rect", { x: -43, y: -19, width: 86, height: 46, rx: 2, fill: "url(#screen-off)" }, monitor);
+          const pcGameImg = el("image", { x: -43, y: -19, width: 86, height: 46, preserveAspectRatio: "xMidYMid slice", href: "", opacity: 0 }, monitor);
 
           const codeLines = el("g", { opacity: 0 }, monitor);
           el("rect", { x: -34, y: -11, width: 32, height: 3.5, rx: 1.5, fill: "rgba(255,255,255,0.85)" }, codeLines);
@@ -1373,7 +1400,7 @@
             }, chairG);
           }
 
-          deskRefs.push({ desk, screenRect, codeLines, labelText, chairG });
+          deskRefs.push({ desk, screenRect, pcGameImg, pcGameActive: false, pcGifIdx: -1, codeLines, labelText, chairG });
         }
 
         updateResponsiveViewBox();
@@ -1415,8 +1442,11 @@
           fill: "none",
         }, headGroup);
         el("path", {
-          d: "M-15 -15 Q-11 -27 0 -27 Q11 -27 15 -15 L9 -18 L4 -12 L0 -18 L-4 -12 L-9 -18 Z",
+          d: "M-14 -15 Q-11 -27 0 -27 Q11 -27 14 -15 Q13 -12 9 -14 Q6 -17 4 -12 Q2 -10 0 -13 Q-2 -10 -4 -12 Q-6 -17 -9 -14 Q-13 -12 -14 -15 Z",
           fill: "#678939",
+          stroke: "#678939",
+          "stroke-width": "2.2",
+          "stroke-linejoin": "round",
         }, headGroup);
 
         // Jellycat 豆豆眼 + 微笑小嘴
@@ -1696,14 +1726,21 @@
         let destX = agent.x;
         let destY = agent.y;
 
-        if (nextState === "working" || nextState === "thinking" || nextState === "sleeping") {
+        if (nextState === "working" || nextState === "thinking" || nextState === "sleeping" || nextState === "pc_gaming") {
           destX = desk.x;
           destY = desk.y + 18;
         } else if (nextState === "coffee") {
-          destX = ZONES.coffee.x + (Math.random() * 40 - 20);
-          destY = ZONES.coffee.y;
+          const coffeeSpots = [
+            { x: 325, y: 248 },
+            { x: 392, y: 248 },
+            { x: 455, y: 248 },
+          ];
+          const freeSpot = coffeeSpots.find(
+            (sp) => !AGENTS.some((a) => a !== agent && (a.pendingState === "coffee" || a.state === "coffee") && Math.hypot(a.targetX - sp.x, a.targetY - sp.y) < 42)
+          ) || coffeeSpots[Math.floor(Math.random() * coffeeSpots.length)];
+          destX = freeSpot.x;
+          destY = freeSpot.y;
         } else if (nextState === "gaming") {
-          // 双人沙发：优先分配没人坐的座位（左座/右座）
           const leftTaken = AGENTS.some(
             (a) => a !== agent && (a.pendingState === "gaming" || a.state === "gaming") && Math.abs(a.targetX - ZONES.gamingSlots[0].x) < 25
           );
@@ -1713,19 +1750,43 @@
         } else if (nextState === "restroom") {
           destX = ZONES.restroom.x;
           destY = ZONES.restroom.y;
+        } else if (nextState === "wandering") {
+          // 优先选周围 70px 内没有其他闲逛/聊天同伴的走廊点
+          const freePts = ZONES.wanderPoints.filter(
+            (pt) => !AGENTS.some((a) => a !== agent && Math.hypot((a.targetX || a.x) - pt.x, (a.targetY || a.y) - pt.y) < 70)
+          );
+          const pool = freePts.length > 0 ? freePts : ZONES.wanderPoints;
+          const pt = pool[Math.floor(Math.random() * pool.length)];
+          destX = pt.x + (Math.random() * 16 - 8);
+          destY = pt.y + (Math.random() * 14 - 7);
         } else if (nextState === "chatting") {
-          const peer = AGENTS.find((a) => a.id !== agent.id && (a.state === "working" || a.state === "thinking" || a.state === "chatting"));
-          if (peer) {
-            const peerDesk = DESKS[peer.deskId] || computeDeskPos(peer.deskId);
-            destX = peerDesk.x - 100;
-            destY = peerDesk.y + 42;
-            peer.state = "chatting";
-            peer.facing = "left";
-            peer.bubble = "走啊，楼下吃面？";
-            peer.bubbleTimer = 5;
-          } else {
-            destX = desk.x - 90;
-            destY = desk.y + 42;
+          // 双人走廊面对面闲聊：必须至少有 2 个可聊天小人，否则改去闲逛
+          const existingChatter = AGENTS.find(
+            (a) => a !== agent && (a.pendingState === "chatting" || a.state === "chatting")
+          );
+          const freePeer = AGENTS.find(
+            (a) => a !== agent && a.state !== "working" && a.state !== "thinking" && a.state !== "chatting"
+          );
+
+          if (!existingChatter && !freePeer) {
+            sendAgentTo(agent, "wandering");
+            return;
+          }
+
+          const leftBusy = AGENTS.some(
+            (a) => a !== agent && (a.pendingState === "chatting" || a.state === "chatting") && a.chatSlotIdx === 0
+          );
+          const slotIdx = leftBusy ? 1 : 0;
+          agent.chatSlotIdx = slotIdx;
+          destX = ZONES.chatSlots[slotIdx].x;
+          destY = ZONES.chatSlots[slotIdx].y;
+
+          if (!existingChatter && freePeer) {
+            setTimeout(() => {
+              if (freePeer.state !== "working" && freePeer.state !== "thinking") {
+                sendAgentTo(freePeer, "chatting");
+              }
+            }, 60);
           }
         }
 
@@ -1758,12 +1819,22 @@
         agent.state = state;
         agent.pendingState = null;
 
-        if (state === "working" || state === "thinking" || state === "sleeping" || state === "gaming") {
+        if (state === "working" || state === "thinking" || state === "sleeping" || state === "gaming" || state === "pc_gaming") {
           agent.facing = "back";
         } else if (state === "chatting") {
-          agent.facing = "right";
+          agent.facing = agent.chatSlotIdx === 1 ? "left" : "right";
         } else {
           agent.facing = "front";
+        }
+
+        // 给所有休息动作设置 15~25 秒时限（到点自动换下一项休息动作）
+        if (state !== "working" && state !== "thinking") {
+          agent.breakUntil = performance.now() + 15000 + Math.random() * 10000;
+        } else {
+          agent.breakUntil = 0;
+        }
+        if (state === "wandering") {
+          agent.wanderPauseUntil = performance.now() + 2200 + Math.random() * 1800;
         }
 
         const pool = STATE_META[state]?.bubbles || [];
@@ -1814,28 +1885,85 @@
       }
 
       function updateDeskMonitors(t) {
-        deskRefs.forEach(({ desk, screenRect, codeLines, labelText }) => {
+        deskRefs.forEach((ref) => {
+          const { desk, screenRect, pcGameImg, codeLines, labelText } = ref;
           const owner = AGENTS.find((a) => a.deskId === desk.id);
           labelText.textContent = owner ? owner.name : `空工位 #${desk.id + 1}`;
           labelText.setAttribute("fill", owner ? "#475569" : "#94a3b8");
 
-          const isSeatedAndActive =
+          const isSeated =
             owner &&
             !owner.isWalking &&
-            Math.hypot(owner.x - desk.x, owner.y - (desk.y + 18)) < 12 &&
-            (owner.state === "working" || owner.state === "thinking");
+            Math.hypot(owner.x - desk.x, owner.y - (desk.y + 18)) < 12;
 
-          if (isSeatedAndActive) {
+          if (isSeated && owner.state === "pc_gaming") {
+            // 在自己电脑上打游戏：随机选 1 款 pc-games 游戏 GIF 播放
+            if (!ref.pcGameActive && pcGameGifs.length > 0) {
+              let nextIdx = Math.floor(Math.random() * pcGameGifs.length);
+              if (pcGameGifs.length > 1 && nextIdx === ref.pcGifIdx) {
+                nextIdx = (nextIdx + 1) % pcGameGifs.length;
+              }
+              ref.pcGifIdx = nextIdx;
+              const src = pcGameGifs[nextIdx];
+              pcGameImg.setAttribute("href", src.startsWith("/") ? `${getHttpBase()}${src}` : src);
+            }
+            ref.pcGameActive = true;
+            screenRect.setAttribute("fill", "#0f172a");
+            screenRect.setAttribute("filter", "url(#screen-glow-blue)");
+            pcGameImg.setAttribute("opacity", "1");
+            codeLines.setAttribute("opacity", 0);
+          } else if (isSeated && (owner.state === "working" || owner.state === "thinking")) {
+            ref.pcGameActive = false;
+            pcGameImg.setAttribute("opacity", "0");
             const theme = owner.screenTheme || "blue";
             screenRect.setAttribute("fill", `url(#screen-${theme})`);
             screenRect.setAttribute("filter", `url(#screen-glow-${theme})`);
             codeLines.setAttribute("opacity", owner.state === "working" ? (0.75 + 0.25 * Math.sin(t * 7)) : 0.45);
           } else {
+            ref.pcGameActive = false;
+            pcGameImg.setAttribute("opacity", "0");
             screenRect.setAttribute("fill", "url(#screen-off)");
             screenRect.removeAttribute("filter");
             codeLines.setAttribute("opacity", 0);
           }
         });
+      }
+
+      function spawnChatBubble(speaker, isRightSide) {
+        // 已有的气泡全部往上推一格，超过 3 个的直接淡出移除
+        chatBubbleStack.forEach((b) => {
+          b.slot += 1;
+          b.targetY = b.baseY - b.slot * 34;
+        });
+
+        const chatPool = STATE_META.chatting.bubbles;
+        const text = chatPool[Math.floor(Math.random() * chatPool.length)] || "%……*&%&￥";
+        const width = Math.max(84, text.length * 13 + 22);
+        const baseX = isRightSide ? speaker.x + 14 : speaker.x - 14;
+        const baseY = speaker.y - 76;
+
+        const g = el("g", { filter: "url(#bubble-shadow)", transform: `translate(${baseX.toFixed(1)}, ${baseY.toFixed(1)})` }, overlayLayer);
+        el("rect", { x: (-width / 2).toFixed(1), y: -24, width: width.toFixed(1), height: 26, rx: 10, fill: "#ffffff", stroke: "rgba(15,23,42,0.08)" }, g);
+        const tail = el("path", { d: "M-4 2 L0 8 L4 2 Z", fill: "#ffffff" }, g);
+        const txt = el("text", { x: 0, y: -7, "text-anchor": "middle", "font-size": "12", "font-weight": "500", fill: "#1f2937" }, g);
+        txt.textContent = text;
+
+        chatBubbleStack.unshift({
+          node: g,
+          tail,
+          slot: 0,
+          x: baseX,
+          y: baseY + 8,
+          baseY,
+          targetY: baseY,
+          age: 0,
+          maxAge: 3.8,
+        });
+
+        while (chatBubbleStack.length > 3) {
+          const old = chatBubbleStack.pop();
+          old.node.remove();
+        }
       }
 
       function spawnZZZ(x, y) {
@@ -1854,22 +1982,51 @@
         lastFrameTime = now;
         const t = now / 1000;
 
-        if (autoDemo && !wsConnected && AGENTS.length > 0) {
-          demoCooldown -= dt;
-          if (demoCooldown <= 0) {
-            demoCooldown = 4.5 + Math.random() * 3.5;
-            const candidate = AGENTS[Math.floor(Math.random() * AGENTS.length)];
-            const states = ["working", "thinking", "sleeping", "coffee", "gaming", "restroom", "chatting"];
-            const gamingCount = AGENTS.filter((a) => a !== candidate && (a.pendingState || a.state) === "gaming").length;
-            const restroomTaken = AGENTS.some((a) => a !== candidate && (a.pendingState || a.state) === "restroom");
-            const available = states.filter(
-              (s) =>
-                !(s === "coffee" && coffeeCount <= 0) &&
-                !(s === "gaming" && gamingCount >= 2) &&
-                !(s === "restroom" && restroomTaken)
-            );
-            const next = available[Math.floor(Math.random() * available.length)];
-            sendAgentTo(candidate, next);
+        // 测试/演示模式下：到期自动切换休息动作 + 闲逛多点漫步
+        if (!wsConnected && AGENTS.length > 0) {
+          AGENTS.forEach((candidate) => {
+            if (candidate.isWalking) return;
+            const isResting = candidate.state !== "working" && candidate.state !== "thinking";
+
+            if (candidate.state === "wandering" && candidate.wanderPauseUntil > 0 && now >= candidate.wanderPauseUntil && now < (candidate.breakUntil || Infinity)) {
+              sendAgentTo(candidate, "wandering");
+              return;
+            }
+
+            if (autoDemo && isResting && candidate.breakUntil > 0 && now >= candidate.breakUntil) {
+              const restPool = ["sleeping", "coffee", "gaming", "pc_gaming", "restroom", "chatting", "wandering"];
+              const gamingCount = AGENTS.filter((a) => a !== candidate && (a.pendingState || a.state) === "gaming").length;
+              const restroomTaken = AGENTS.some((a) => a !== candidate && (a.pendingState || a.state) === "restroom");
+              const available = restPool.filter(
+                (s) =>
+                  s !== candidate.state &&
+                  !(s === "coffee" && coffeeCount <= 0) &&
+                  !(s === "gaming" && gamingCount >= 2) &&
+                  !(s === "restroom" && restroomTaken)
+              );
+              const next = available[Math.floor(Math.random() * available.length)] || "wandering";
+              sendAgentTo(candidate, next);
+            }
+          });
+
+          if (autoDemo) {
+            demoCooldown -= dt;
+            if (demoCooldown <= 0) {
+              demoCooldown = 6 + Math.random() * 4;
+              const candidate = AGENTS[Math.floor(Math.random() * AGENTS.length)];
+              if (!candidate.isWalking && (candidate.state === "working" || candidate.state === "thinking")) {
+                const states = ["working", "thinking", "sleeping", "coffee", "gaming", "pc_gaming", "wandering", "restroom", "chatting"];
+                const gamingCount = AGENTS.filter((a) => a !== candidate && (a.pendingState || a.state) === "gaming").length;
+                const restroomTaken = AGENTS.some((a) => a !== candidate && (a.pendingState || a.state) === "restroom");
+                const available = states.filter(
+                  (s) =>
+                    !(s === "coffee" && coffeeCount <= 0) &&
+                    !(s === "gaming" && gamingCount >= 2) &&
+                    !(s === "restroom" && restroomTaken)
+                );
+                sendAgentTo(candidate, available[Math.floor(Math.random() * available.length)]);
+              }
+            }
           }
         }
 
@@ -1909,6 +2066,56 @@
               if (Math.abs(dx) > 1) agent.facing = dx >= 0 ? "right" : "left";
             }
           }
+        });
+
+        // 碰撞体积分离：带切向绕行且推力弱于寻路速度，绝不把走动中的小人卡死
+        const COLLISION_RADIUS = 62;
+        const isPinnedInSeat = (a) =>
+          !a.isWalking && (a.state === "working" || a.state === "thinking" || a.state === "sleeping" || a.state === "gaming" || a.state === "pc_gaming" || a.state === "restroom");
+
+        for (let i = 0; i < AGENTS.length; i++) {
+          for (let j = i + 1; j < AGENTS.length; j++) {
+            const a = AGENTS[i];
+            const b = AGENTS[j];
+            if ((!a.isWalking && a.state === "restroom") || (!b.isWalking && b.state === "restroom")) continue;
+            if (isPinnedInSeat(a) && isPinnedInSeat(b)) continue;
+
+            // 回工位/沙发/厕所最后 85px 落座阶段不互相阻挡
+            const aLanding = a.isWalking && Math.hypot(a.targetX - a.x, a.targetY - a.y) < 85;
+            const bLanding = b.isWalking && Math.hypot(b.targetX - b.x, b.targetY - b.y) < 85;
+            if (aLanding || bLanding) continue;
+
+            let dx = b.x - a.x;
+            let dy = b.y - a.y;
+            let d = Math.hypot(dx, dy);
+            if (d < COLLISION_RADIUS) {
+              if (d < 0.5) { dx = 1; dy = 0.4; d = Math.hypot(dx, dy); }
+              const nx = dx / d;
+              const ny = dy / d;
+              // 加入切向侧滑分量 (-ny, nx)，迎面/擦肩时顺滑绕行，绝不原地顶牛卡死
+              const tx = -ny * 0.65;
+              const ty = nx * 0.65;
+              const push = Math.min(COLLISION_RADIUS - d, 75 * dt);
+
+              if (isPinnedInSeat(a)) {
+                b.x += (nx + tx) * push;
+                b.y += (ny + ty) * push;
+              } else if (isPinnedInSeat(b)) {
+                a.x -= (nx + tx) * push;
+                a.y -= (ny + ty) * push;
+              } else {
+                a.x -= (nx + tx) * push * 0.5;
+                a.y -= (ny + ty) * push * 0.5;
+                b.x += (nx + tx) * push * 0.5;
+                b.y += (ny + ty) * push * 0.5;
+              }
+            }
+          }
+        }
+
+        AGENTS.forEach((agent) => {
+          const ref = agentRefs[agent.id];
+          if (!ref) return;
 
           // 进洗手间隔间关门后隐藏本体（由隔间磨砂门剪影和门顶冒泡表达，绝不穿模）
           const insideRestroom = !agent.isWalking && agent.state === "restroom";
@@ -1931,9 +2138,12 @@
             headOffsetY = -20;
             tilt = -10;
             if (Math.random() < dt * 1.1) spawnZZZ(agent.x + 26, agent.y - 42);
-          } else if (agent.state === "gaming") {
+          } else if (agent.state === "gaming" || agent.state === "pc_gaming") {
             bobY = Math.sin(t * 12 + agent.phase) * 2.4;
             tilt = Math.sin(t * 6 + agent.phase) * 4.5;
+          } else if (agent.state === "chatting") {
+            bobY = Math.sin(t * 4.5 + agent.phase) * 2.2;
+            tilt = Math.sin(t * 3 + agent.phase) * 3;
           } else {
             bobY = Math.sin(t * 3 + agent.phase) * 1.5;
           }
@@ -1941,13 +2151,19 @@
           ref.bodyGroup.setAttribute("transform", `translate(0, ${bobY.toFixed(1)}) rotate(${tilt.toFixed(1)})`);
           ref.headGroup.setAttribute("transform", `translate(0, ${headOffsetY.toFixed(1)})`);
 
-          const isSeated = !agent.isWalking && (agent.state === "working" || agent.state === "thinking" || agent.state === "sleeping" || agent.state === "gaming" || agent.state === "restroom");
+          const isSeated = !agent.isWalking && (agent.state === "working" || agent.state === "thinking" || agent.state === "sleeping" || agent.state === "gaming" || agent.state === "pc_gaming" || agent.state === "restroom");
+          // 动态层级：坐进工位/沙发时置于椅背与沙发靠背之后，起身走动/站立时移至所有椅子前景之上
+          const targetLayer = isSeated ? agentsLayer : agentsWalkingLayer;
+          if (ref.root.parentNode !== targetLayer) {
+            targetLayer.appendChild(ref.root);
+          }
+
           ref.legL.setAttribute("opacity", isSeated ? 0 : 1);
           ref.legR.setAttribute("opacity", isSeated ? 0 : 1);
           ref.legL.setAttribute("transform", `translate(0, ${legSwing.toFixed(1)})`);
           ref.legR.setAttribute("transform", `translate(0, ${(-legSwing).toFixed(1)})`);
 
-          if (!agent.isWalking && (agent.state === "working" || agent.state === "gaming")) {
+          if (!agent.isWalking && (agent.state === "working" || agent.state === "gaming" || agent.state === "pc_gaming")) {
             const tapL = Math.sin(t * 18 + agent.phase) * 4;
             const tapR = Math.cos(t * 18 + agent.phase) * 4;
             ref.armL.setAttribute("d", `M-27 4 Q-33 ${-4 + tapL} -20 ${-8 + tapL}`);
@@ -1980,19 +2196,64 @@
 
           ref.cupProp.setAttribute("opacity", !agent.isWalking && agent.state === "coffee" ? 1 : 0);
 
-          if (agent.bubble && agent.bubbleTimer > 0) {
+          const isChattingStanding = agent.state === "chatting" && !agent.isWalking;
+          if (!isChattingStanding && agent.bubble && agent.bubbleTimer > 0) {
             agent.bubbleTimer -= dt;
             const textWidth = Math.max(76, agent.bubble.length * 13 + 24);
-            // 打游戏时气泡贴近头顶（不遮挡上方大电视画面）
-            const bubbleY = insideRestroom ? 698 : agent.state === "gaming" && !agent.isWalking ? agent.y + 18 + bobY : agent.y + bobY;
+            // 坐工位工作/打游戏时，气泡偏移到屏幕右上方，绝不遮挡电脑屏幕和名牌
+            const onDesk = !agent.isWalking && (agent.state === "working" || agent.state === "thinking" || agent.state === "pc_gaming");
+            const bubbleX = onDesk ? agent.x + 74 : agent.x;
+            const bubbleY = insideRestroom
+              ? 698
+              : onDesk
+              ? agent.y - 12 + bobY
+              : agent.state === "gaming" && !agent.isWalking
+              ? agent.y + 18 + bobY
+              : agent.y + bobY;
             ref.bubbleGroup.setAttribute("opacity", Math.min(1, agent.bubbleTimer * 2).toFixed(2));
-            ref.bubbleGroup.setAttribute("transform", `translate(${agent.x.toFixed(1)}, ${bubbleY.toFixed(1)})`);
+            ref.bubbleGroup.setAttribute("transform", `translate(${bubbleX.toFixed(1)}, ${bubbleY.toFixed(1)})`);
             ref.bubbleRect.setAttribute("x", (-textWidth / 2).toFixed(1));
             ref.bubbleRect.setAttribute("width", textWidth.toFixed(1));
             ref.bubbleText.textContent = agent.bubble;
           } else {
             ref.bubbleGroup.setAttribute("opacity", 0);
           }
+        });
+
+        // 双人闲聊层叠气泡流：必须 2 个及以上小人都站定面对面时才开始冒泡！
+        const chatters = AGENTS.filter((a) => a.state === "chatting" && !a.isWalking).sort((a, b) => a.x - b.x);
+        const totalChattingOrComing = AGENTS.filter((a) => a.state === "chatting" || a.pendingState === "chatting").length;
+
+        if (!wsConnected && chatters.length === 1 && totalChattingOrComing < 2) {
+          // 同伴已走开且没人赶来，结束孤单闲聊改去散步
+          sendAgentTo(chatters[0], "wandering");
+        }
+
+        if (chatters.length >= 2 && now >= nextChatBubbleAt) {
+          nextChatBubbleAt = now + 900 + Math.random() * 350;
+          chatTurnIdx = (chatTurnIdx + 1) % chatters.length;
+          const speaker = chatters[chatTurnIdx];
+          const isRightSide = chatTurnIdx === chatters.length - 1;
+          spawnChatBubble(speaker, isRightSide);
+        } else if (chatters.length < 2 && chatBubbleStack.length > 0) {
+          // 少于 2 人时立即停止冒泡并加速让残留气泡飘散
+          chatBubbleStack.forEach((b) => { b.age = Math.max(b.age, b.maxAge - 0.5); });
+        }
+
+        chatBubbleStack = chatBubbleStack.filter((b) => {
+          b.age += dt;
+          if (b.age >= b.maxAge) {
+            b.node.remove();
+            return false;
+          }
+          // 平滑上移到目标层叠位置
+          b.y += (b.targetY - b.y) * Math.min(1, dt * 12);
+          b.tail.setAttribute("opacity", b.slot === 0 ? "1" : "0");
+          const slotAlpha = b.slot === 0 ? 1 : b.slot === 1 ? 0.86 : 0.62;
+          const fadeOut = b.age > b.maxAge - 0.5 ? (b.maxAge - b.age) / 0.5 : 1;
+          b.node.setAttribute("transform", `translate(${b.x.toFixed(1)}, ${b.y.toFixed(1)})`);
+          b.node.setAttribute("opacity", (slotAlpha * fadeOut).toFixed(2));
+          return true;
         });
 
         zzzParticles = zzzParticles.filter((p) => {
@@ -2130,7 +2391,7 @@
           const currentTargetState = local.pendingState || local.state;
           if (remote.state && remote.state !== currentTargetState) {
             sendAgentTo(local, remote.state, remote.bubble || null);
-          } else if (remote.bubble && remote.bubble !== local.bubble && !local.isWalking) {
+          } else if (remote.state !== "chatting" && remote.bubble && remote.bubble !== local.bubble && !local.isWalking) {
             local.bubble = remote.bubble;
             local.bubbleTimer = 5.5;
           }
@@ -2260,7 +2521,7 @@
             else if (action === "slack-all") {
               autoDemo = false;
               syncAutoBtn();
-              const s = coffeeCount > 0 ? ["gaming", "gaming", "coffee", "restroom"] : ["gaming", "gaming", "sleeping", "restroom"];
+              const s = coffeeCount > 0 ? ["gaming", "pc_gaming", "coffee", "wandering"] : ["chatting", "pc_gaming", "chatting", "wandering"];
               AGENTS.forEach((a, i) => sendAgentTo(a, s[i % s.length]));
             }
             else if (action === "fps") { targetFps = targetFps === 20 ? 60 : 20; updateFpsLabel(); }
@@ -2294,14 +2555,19 @@
         }
       }, 300);
 
-      async function loadTvGameGifs() {
+      async function loadGameAssets() {
         try {
-          const res = await fetch(`${getHttpBase()}/api/tv-games?t=${Date.now()}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (Array.isArray(data.files) && data.files.length > 0) {
-              tvGameGifs = data.files;
-            }
+          const [tvRes, pcRes] = await Promise.all([
+            fetch(`${getHttpBase()}/api/tv-games?t=${Date.now()}`),
+            fetch(`${getHttpBase()}/api/pc-games?t=${Date.now()}`),
+          ]);
+          if (tvRes.ok) {
+            const d1 = await tvRes.json();
+            if (Array.isArray(d1.files) && d1.files.length > 0) tvGameGifs = d1.files;
+          }
+          if (pcRes.ok) {
+            const d2 = await pcRes.json();
+            if (Array.isArray(d2.files) && d2.files.length > 0) pcGameGifs = d2.files;
           }
         } catch {}
       }
@@ -2312,7 +2578,7 @@
       updateFpsLabel();
       bindControls();
       connectBridge(false);
-      loadTvGameGifs();
+      loadGameAssets();
       requestAnimationFrame(step);
     })();
   </script>

@@ -48,6 +48,28 @@
       "screenTheme": "blue",
       "matchMode": "cwd",
       "matchKeyword": "22-ai"
+    },
+    {
+      "id": "codex-my79rxnm",
+      "name": "Codex · p-2",
+      "harness": "codex",
+      "isDefault": false,
+      "deskId": 4,
+      "scarf": "#8b5cf6",
+      "screenTheme": "green",
+      "matchMode": "cwd",
+      "matchKeyword": "p-2"
+    },
+    {
+      "id": "codex-my79rzbm",
+      "name": "Codex · p-2",
+      "harness": "codex",
+      "isDefault": false,
+      "deskId": 5,
+      "scarf": "#f97316",
+      "screenTheme": "green",
+      "matchMode": "cwd",
+      "matchKeyword": "p-2"
     }
   ]
 }

@@ -22,7 +22,7 @@ const POLL_MS = config.pollIntervalMs || 500;
 const ACTIVE_TIMEOUT_MS = (config.activeTimeoutSec || 35) * 1000;
 const BREAK_TIMEOUT_MS = (config.breakTimeoutSec || 75) * 1000;
 
-const BREAK_STATES = ["coffee", "gaming", "sleeping", "restroom", "chatting"];
+const BREAK_STATES = ["coffee", "gaming", "pc_gaming", "restroom", "chatting", "wandering", "sleeping"];
 let bridgeInitialized = false;
 let deskCount = Math.max(1, Number(config.deskCount) || 6);
 
@@ -588,33 +588,37 @@ function pollDeepSeekHarness() {
 
     if ((closedByAgent.has(agent.id) || pulseUntil > 0) && agent.source !== "http" && (agent.state === "working" || agent.state === "thinking")) {
       dshQuickPulseByAgent.delete(agent.id);
-      const restStates = ["sleeping", "coffee", "gaming"];
+      const restStates = ["sleeping", "coffee", "gaming", "pc_gaming", "wandering"];
       agent.state = restStates[Math.floor(Math.random() * restStates.length)];
       agent.bubble = agent.state === "sleeping" ? "" : "任务结束了，歇会儿~";
       agent.lastActiveMs = Date.now() - ACTIVE_TIMEOUT_MS - 1000;
+      agent.nextBreakSwitchMs = Date.now() + 20000 + Math.floor(Math.random() * 14000);
     }
   }
 }
 
-// ==================== 5. 空闲自然轮换摸鱼 ====================
+// ==================== 5. 空闲自然轮换摸鱼（带时限自动切换，不卡同一件事） ====================
 function updateIdleTransitions() {
   const now = Date.now();
+  const allAgents = Object.values(agentStates);
   let gamingCount = 0;
   let restroomCount = 0;
 
-  for (const agent of Object.values(agentStates)) {
-    const elapsed = now - agent.lastActiveMs;
-    if (agent.lastActiveMs === 0) {
-      agent.state = "sleeping";
-      agent.bubble = "";
-      continue;
-    }
+  for (const agent of allAgents) {
+    if (agent.state === "gaming") gamingCount++;
+    if (agent.state === "restroom") restroomCount++;
+  }
+
+  for (const agent of allAgents) {
+    const isWorking = agent.state === "working" || agent.state === "thinking";
+    const elapsed = agent.lastActiveMs === 0 ? BREAK_TIMEOUT_MS + 1000 : now - agent.lastActiveMs;
 
     if (elapsed > BREAK_TIMEOUT_MS) {
-      const shouldPickBreak =
-        agent.state === "working" ||
-        agent.state === "thinking" ||
-        (agent.nextBreakSwitchMs > 0 && now >= agent.nextBreakSwitchMs);
+      if (agent.nextBreakSwitchMs === 0) {
+        // 首次进入休息池：随机错开 8~24 秒后切换第一个动作
+        agent.nextBreakSwitchMs = now + 8000 + Math.floor(Math.random() * 16000);
+      }
+      const shouldPickBreak = isWorking || now >= agent.nextBreakSwitchMs;
 
       if (shouldPickBreak) {
         const pool = BREAK_STATES.filter(
@@ -623,17 +627,49 @@ function updateIdleTransitions() {
             !(s === "gaming" && gamingCount >= 2) &&
             !(s === "restroom" && restroomCount >= 1)
         );
-        agent.state = pool[Math.floor(Math.random() * pool.length)] || "sleeping";
-        agent.bubble = agent.state === "sleeping" ? "" : "摸会儿鱼换换脑子~";
-        agent.nextBreakSwitchMs = now + 45000 + Math.floor(Math.random() * 45000);
+        let next = pool[Math.floor(Math.random() * pool.length)] || "wandering";
+
+        if (agent.state === "gaming") gamingCount = Math.max(0, gamingCount - 1);
+        if (agent.state === "restroom") restroomCount = Math.max(0, restroomCount - 1);
+
+        const chatGibberish = ["%……*&%&￥", "#@!~*?&%", "&$#*@!~", "?!%#*@&", "@#￥%&*!"];
+        agent.state = next;
+        agent.bubble =
+          next === "sleeping"
+            ? ""
+            : next === "chatting"
+            ? chatGibberish[Math.floor(Math.random() * chatGibberish.length)]
+            : "摸会儿鱼换换脑子~";
+        agent.nextBreakSwitchMs = now + 18000 + Math.floor(Math.random() * 16000);
+
+        if (next === "gaming") gamingCount++;
+        if (next === "restroom") restroomCount++;
+
+        // 如果切到双人闲聊，必须找到一个非工作中的同伴配对；找不到则改去闲逛，绝不单人自言自语
+        if (next === "chatting") {
+          const partner = allAgents.find(
+            (other) =>
+              other.id !== agent.id &&
+              other.state !== "working" &&
+              other.state !== "thinking" &&
+              other.state !== "chatting"
+          );
+          if (partner) {
+            if (partner.state === "gaming") gamingCount = Math.max(0, gamingCount - 1);
+            if (partner.state === "restroom") restroomCount = Math.max(0, restroomCount - 1);
+            partner.state = "chatting";
+            partner.bubble = chatGibberish[Math.floor(Math.random() * chatGibberish.length)];
+            partner.nextBreakSwitchMs = agent.nextBreakSwitchMs;
+          } else {
+            next = "wandering";
+          }
+        }
       }
-      if (agent.state === "gaming") gamingCount++;
-      if (agent.state === "restroom") restroomCount++;
     } else if (elapsed > ACTIVE_TIMEOUT_MS) {
-      if (agent.state === "working" || agent.state === "thinking") {
+      if (isWorking) {
         agent.state = "sleeping";
         agent.bubble = "";
-        agent.nextBreakSwitchMs = now + 35000;
+        agent.nextBreakSwitchMs = now + 18000 + Math.floor(Math.random() * 10000);
       }
     } else {
       agent.nextBreakSwitchMs = 0;
@@ -854,15 +890,16 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 扫描 assets/tv-games 里的自定义主机游戏 GIF/WebP
-  if (req.method === "GET" && reqPath === "/api/tv-games") {
-    const dir = path.join(__dirname, "assets", "tv-games");
+  // 扫描 assets/tv-games 与 assets/pc-games 里的游戏 GIF/WebP
+  if (req.method === "GET" && (reqPath === "/api/tv-games" || reqPath === "/api/pc-games")) {
+    const sub = reqPath === "/api/pc-games" ? "pc-games" : "tv-games";
+    const dir = path.join(__dirname, "assets", sub);
     let files = [];
     try {
       files = fs
         .readdirSync(dir)
         .filter((f) => /\.(gif|webp|png|jpg|jpeg)$/i.test(f))
-        .map((f) => `/assets/tv-games/${encodeURIComponent(f)}`);
+        .map((f) => `/assets/${sub}/${encodeURIComponent(f)}`);
     } catch {}
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
     res.end(JSON.stringify({ ok: true, files }));
@@ -926,6 +963,8 @@ const server = http.createServer(async (req, res) => {
         sleeping: "sleeping",
         coffee: "coffee",
         gaming: "gaming",
+        pc_gaming: "pc_gaming",
+        wandering: "wandering",
         treadmill: "gaming",
         restroom: "restroom",
         chatting: "chatting",
